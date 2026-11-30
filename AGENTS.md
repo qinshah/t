@@ -49,6 +49,14 @@
 版本固定在 `.github/workflows/release.yml`，升级本地 SDK 时要同步该文件，并
 保证满足 `pubspec.yaml` 的 `environment.sdk`（当前 `^3.13.5`）。
 
+**多窗口依赖 windowing**：只有 oh fork / Flutter master 提供
+`package:flutter/src/widgets/_window.dart`，stable 通道没有，用 stable 会直接
+编译失败（Android / Windows / macOS 都受影响）。新环境跑
+`flutter config --enable-windowing`（写入 `~/.config/flutter/settings`），
+否则 `supportsMultipleWindows` 为 false，应用按单窗口运行；`flutter build` 没有
+对应的命令行开关，只能靠 config。CI 固定克隆 `oh-3.50.0-preview` 分支并在构建前
+开启该 config。
+
 ### 环境激活
 
 如果 `flutter` 命令找不到或版本不正确（例如报 `flutter: command not found`），
@@ -138,7 +146,13 @@ dart pub create -t package [package_name]
    flutter run -d macos
    ```
 
-3. **构建应用：**
+3. **首次运行前开启多窗口：**
+   ```bash
+   flutter config --enable-windowing
+   ```
+   stable 通道不支持，必须用 oh fork / master，见上文 SDK 说明。
+
+4. **构建应用：**
    ```bash
    flutter build apk    # Android
    flutter build ios    # iOS
@@ -243,6 +257,7 @@ dart pub create -t package [package_name]
   Release API）、`package_info_plus ^10.2.2`（读应用版本，暂无 ohos 实现）、
   `url_launcher ^6.3.3` + `url_launcher_ohos`（系统浏览器打开下载链接，
   鸿蒙实现取同一仓库的 `br_url_launcher-v6.3.2_ohos_dev` 分支）、
+  `flutter_context_menu ^0.4.2`（tab 右键/长按菜单与「移动到…」二级菜单）、
   `device_info_plus ^13.3.0`（读取 Android ABI，选择对应 APK）
 - **范围：** 应用只提供终端功能，不内置 MCP 服务、driver 入口或调试脚本
 
@@ -316,6 +331,13 @@ dart pub create -t package [package_name]
 - 关闭标签后等下一帧再 `dispose` 会话，否则 `VtTerminalView` 卸载时会用到
   已释放的 `FocusNode` / 控制器。
 - 退出应用时立即终止所有 Shell，避免留下孤儿进程。
+- 多窗口：各窗口对等，均为「侧边栏 + 内容区」同一布局；标签可跨窗口移动，
+  移动后沿用同一 PTY 会话与回看缓冲。应用只在最后一个窗口关闭时退出；
+  关闭某窗口的最后一个标签时，若它已不是最后窗口就关掉该窗口，是最后窗口则
+  按 `quitWhenLastClosed` 决定（true 退出，false 保留空窗口）。
+- 「新建窗口」按钮建出的窗口默认带一个终端；窗口只剩一个标签时，
+  右键菜单「移动到…→新窗口」禁用（否则只是换个窗口，没有意义），
+  移动到其它已有窗口仍可用。
 
 ### 检查更新与发版
 
@@ -336,7 +358,10 @@ dart pub create -t package [package_name]
   声明不会合并进正式包。
 - 发版由 `.github/workflows/release.yml` 驱动：推送 `vX.Y.Z` tag 触发构建。
   tag 必须与 `pubspec.yaml` 的 `version` 一致（CI 会校验），草稿 Release
-  发布后应用才能检查到。
+  发布后应用才能检查到。CI 不装官方 stable，而是克隆 `oh-3.50.0-preview`
+  分支（windowing 只在该 fork / master 提供），构建前执行
+  `flutter config --enable-windowing`；更换该分支前必须先本地
+  `flutter build macos --release` 验证 windowing 在 release 下可用。
 - 相关技能：`.agents/skills/release/SKILL.md`（发版流程）、
   `.agents/skills/update-check/SKILL.md`（更新检查实现约束）。
 
@@ -450,3 +475,26 @@ dart pub create -t package [package_name]
   为什么"。
 - 发版必须同时修改 `pubspec.yaml` 的 `version`（构建号 `+N` 递增）并打
   `vX.Y.Z` tag；CI 会校验两者一致。
+
+## AI 开发约定（Flutter 增量补充）
+
+本节的工具名对应 dart-mcp-server、flutter-ai-whisper、flutter-profile-mcp；
+上文已有的项目限制继续优先。
+
+- 会话开始先连 DTD：`dtd listDtdUris` → `connect` → `listConnectedApps`。
+  本项目 `listDtdUris` 可能为空，用 `flutter run --print-dtd -d macos`
+  或 `flutter attach --print-dtd -d <device>` 的输出 `connect`。
+- 改代码后先 `hot_reload`；改全局常量、`main()`、初始化逻辑用 `hot_restart`。
+  原生库、PTY、`third/` 子模块、插件注册表的改动热重载无效，必须重新
+  `flutter run`。
+- 看界面：本项目没有 `driver_main.dart`，`flutter_driver_command` 不可用；
+  先用 `vm_service.callMethod` 调 `_flutter.screenshot`，失败再用
+  flutter-profile-mcp 的 `take_screenshot`；鸿蒙设备用 `hdc snapshot_display`。
+- 运行态读取/注入用 flutter-ai-whisper：`connect_to_app` →
+  `list_active_state_holders` → `inject_state_variable`（临时手段，确认后
+  回到代码里修，不留在交付里）。
+- 性能排查用 flutter-profile-mcp：`connect_to_app` →
+  `analyze_jank_causes`，再按需 `get_widget_rebuild_counts` /
+  `find_memory_leaks` / `run_health_check`；结论要落到 `文件:行号`。
+- 新增或升级依赖后，在项目根运行 `dart run skills@ get` 同步包自带 skill。
+- 没有截图、日志或测试证据，不宣称修复完成。

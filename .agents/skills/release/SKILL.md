@@ -140,8 +140,10 @@ gh release list --repo qinshah/t --limit 3
 ## 版本不匹配排查
 
 - **`Because t requires SDK version ^X, version solving failed`**：CI 的
-  Flutter 自带 Dart 低于 pubspec 要求。把 `FLUTTER_VERSION` 改成与本地同
-  minor 的最新 patch（本地 `oh-3.47.7` → `3.47.9`），不要直接跳到新大版本。
+  Flutter 自带 Dart 低于 pubspec 要求。CI 固定克隆 `FLUTTER_REF`
+  （`oh-3.50.0-preview`），改 ref 时用与本地一致的 SDK
+  （`flutter --version` 带 `+ohos`），不要换回官方 stable —— stable 没有
+  `_window.dart`，多窗口代码直接编译失败。
 - **`Android Gradle Plugin version X is lower than Flutter's minimum supported
   version Y`**：按错误提示升级 `android/settings.gradle.kts` 的
   `com.android.application`，并在本地重新构建验证；Flutter 版本回退到本地
@@ -160,7 +162,9 @@ gh release list --repo qinshah/t --limit 3
 - CI 用 `submodules: recursive` 拉取 `third/ghostty_dart`，子模块改动需先推到
   `qinshah/ghostty_dart`。
 - `PUB_HOSTED_URL` 固定为 `https://pub.flutter-io.cn`，与 `pubspec.lock` 生成环境一致。
-- Flutter 版本固定在 workflow 的 `FLUTTER_VERSION`（当前 3.47.9，取本地
-  `oh-3.47.7` 同一 minor 的最新 patch），必须满足 `pubspec.yaml` 的
-  `sdk ^3.13.5` 与 `ghostty_dart_flutter` 的 `flutter >= 3.47.0`。
+- Flutter 由 workflow 直接从 `FLUTTER_REPO` 克隆 `FLUTTER_REF`
+  （当前 `oh-3.50.0-preview`），构建前执行 `flutter config --enable-windowing`；
+  该 fork 同时满足 `pubspec.yaml` 的 `sdk ^3.13.5` 与
+  `ghostty_dart_flutter` 的 `flutter >= 3.47.0`。换 ref 前先本地
+  `flutter build macos --release` 验证。
 - 只有正式（非 draft、非 prerelease）Release 会被应用内检查更新看到。

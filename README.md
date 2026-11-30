@@ -62,7 +62,9 @@ flutter build macos      # 生产构建
   当前平台的安装包，没有匹配资产时打开 Release 页面。
 - 发版：修改 `pubspec.yaml` 的 `version` → 提交 → 打 `vX.Y.Z` tag → 推送。
   [release.yml](.github/workflows/release.yml) 会构建 Android APK、Windows
-  zip、macOS zip 并创建草稿 Release。Android 使用
+  zip、macOS zip 并创建草稿 Release。CI 使用带 windowing 的 oh fork SDK，
+  构建前执行 `flutter config --enable-windowing`；换 SDK 分支时要本地先验证
+  `flutter build macos --release`。Android 使用
   `--split-per-abi --target-platform android-arm64,android-x64`，只产出
   `arm64-v8a` 与 `x86_64` 两个安装包，应用按设备 ABI 选择下载。
 - tag 必须与 pubspec 版本一致（CI 的 `prepare` job 会校验）；草稿 Release
@@ -82,6 +84,7 @@ flutter build macos      # 生产构建
 | `package_info_plus` | pub.dev `^10.2.2` | 读取应用版本号 |
 | `device_info_plus` | pub.dev `^13.3.0` | 读取 Android ABI，选择对应 APK |
 | `url_launcher` | pub.dev `^6.3.3` | 用系统浏览器打开下载链接 |
+| `flutter_context_menu` | pub.dev `^0.4.2` | tab 右键/长按菜单（「移动到…」二级菜单） |
 
 `ghostty_dart_flutter` 的 pubspec 把 `ghostty_dart` 声明为托管依赖，直接再加
 path 依赖会与它冲突；因此根 `pubspec.yaml` 用 `dependency_overrides` 把
@@ -89,6 +92,11 @@ path 依赖会与它冲突；因此根 `pubspec.yaml` 用 `dependency_overrides`
 
 ## 平台配置说明
 
+- **多主窗口依赖 Flutter windowing**：需要带 windowing 的 SDK（`oh-3.50` fork 或
+  Flutter master），stable 通道没有 `package:flutter/src/widgets/_window.dart`，
+  会直接编译失败。新环境必须执行一次 `flutter config --enable-windowing`，否则
+  应用按单窗口运行（「新建窗口」与「移动到…→新窗口」不出现）。CI 已固定使用
+  同一 fork，见 [release.yml](.github/workflows/release.yml)。
 - **macOS 沙箱已关闭**（`macos/Runner/*.entitlements`）：开启 App Sandbox 时
   `forkpty` 出来的 Shell 会立刻退出（exit 255、无输出），终端不可用。
 - **Android release 清单声明了 `INTERNET`**：检查更新需要访问 GitHub API。
@@ -126,6 +134,7 @@ lib/
 ├── main.dart                         # runApp + Kitty PNG 解码钩子
 ├── app.dart                          # MaterialApp + 主题 + 启动检查更新
 ├── app_menu.dart                     # macOS 菜单事件分发
+├── terminal_windowing.dart           # 多窗口协调：窗口注册、关闭拦截、跨窗口移动
 ├── app_breakpoints.dart              # 响应式断点
 └── features/
     ├── about/widgets/about_dialog.dart

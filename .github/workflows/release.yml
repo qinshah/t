@@ -21,9 +21,11 @@ permissions:
   contents: write # gh release create 需要写权限
 
 env:
-  # 取与本地 mise 版本同一 minor 的最新 patch：本地 oh-3.47.7 → action 用
-  # 3.47.x 最新版（当前 3.47.9，Dart 3.13.7），满足 pubspec 的 ^3.13.5。
-  FLUTTER_VERSION: "3.47.9"
+  # 多窗口依赖官方 windowing（仅 master / oh fork 提供），stable 通道没有
+  # `package:flutter/src/widgets/_window.dart`，用 stable 会直接编译失败。
+  # 这里固定与本地验证一致的 oh fork 分支，避免 CI 与本地不一致。
+  FLUTTER_REPO: "https://gitcode.com/CPF-Flutter/flutter_flutter.git"
+  FLUTTER_REF: "oh-3.50.0-preview"
   # pubspec.lock 由国内镜像生成；固定同一镜像，避免 hosted URL 不一致触发重新解析。
   PUB_HOSTED_URL: "https://pub.flutter-io.cn"
 
@@ -98,11 +100,14 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - name: Install Flutter (oh fork with windowing)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_REF" "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Enable windowing feature
+        run: flutter config --enable-windowing
 
       - name: Show Flutter and Dart versions
         run: flutter --version
@@ -131,11 +136,14 @@ jobs:
           ref: ${{ needs.prepare.outputs.ref }}
           submodules: recursive
 
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - name: Install Flutter (oh fork with windowing)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_REF" "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Enable windowing feature
+        run: flutter config --enable-windowing
 
       - name: Show Flutter and Dart versions
         run: flutter --version
@@ -162,11 +170,14 @@ jobs:
           ref: ${{ needs.prepare.outputs.ref }}
           submodules: recursive
 
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - name: Install Flutter (oh fork with windowing)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_REF" "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Enable windowing feature
+        run: flutter config --enable-windowing
 
       - name: Show Flutter and Dart versions
         run: flutter --version
