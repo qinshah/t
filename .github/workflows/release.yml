@@ -144,6 +144,10 @@ jobs:
     needs: prepare
     runs-on: windows-latest
     timeout-minutes: 90
+    env:
+      # 默认 pub cache 在 C:\Users\runneradmin\AppData\Local\Pub\Cache，加上
+      # flutter_packages 的 git 依赖后路径超过 260 字符，Dart 列目录直接失败。
+      PUB_CACHE: "D:\\p"
     steps:
       - uses: actions/checkout@v4
         with:
