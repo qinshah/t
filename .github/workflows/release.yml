@@ -108,13 +108,15 @@ jobs:
           git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
-      - name: Configure Flutter (windowing on, ohos off)
+      - name: Configure Flutter (ohos off, windowing off)
         shell: bash
         run: |
-          flutter config --enable-windowing
           # CI 没有鸿蒙 SDK；项目含 ohos/ 平台目录时 pub get 会强制要求
-          # HOS_SDK_HOME 并直接失败，桌面与 Android 发版不需要该特性。
+          # HOS_SDK_HOME 并直接失败。
           flutter config --no-enable-ohos
+          # Android 不需要多窗口，且 oh fork 的 AOT 在开 windowing 时会因
+          # _window_ohos.dart 的 _Size 类非法 cid 直接 abort（exit -6）。
+          flutter config --no-enable-windowing
 
       - name: Verify Flutter SDK version
         shell: bash
