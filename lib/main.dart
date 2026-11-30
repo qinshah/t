@@ -13,6 +13,7 @@ import 'app_menu.dart';
 import 'features/settings/models/setting.dart';
 import 'features/settings/providers/settings_provider.dart';
 import 'features/settings/services/settings_store.dart';
+import 'terminal_windowing.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,12 +29,18 @@ Future<void> main() async {
   // macOS 菜单（About / Settings…）走同一个 channel，窗口建好后即可响应。
   bindAppMenuChannel();
 
-  runApp(
-    ChangeNotifierProvider<SettingsProvider>.value(
-      value: SettingsProvider(),
-      child: const TerminalApp(),
-    ),
+  final root = ChangeNotifierProvider<SettingsProvider>.value(
+    value: SettingsProvider(),
+    child: supportsMultipleWindows
+        ? const TerminalWindows()
+        : const TerminalApp(),
   );
+  // 官方多窗口 API 要求 runWidget；单窗口平台保持原 runApp 入口。
+  if (supportsMultipleWindows) {
+    runWidget(root);
+  } else {
+    runApp(root);
+  }
 
   // 界面起来后再申请，权限弹窗/系统设置页不会挡住启动。
   unawaited(_requestAllFilesAccessOnce());

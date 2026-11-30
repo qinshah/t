@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-import 'app.dart';
+import '../terminal_windowing.dart';
 import 'features/about/widgets/about_dialog.dart';
 import 'features/settings/widgets/settings_dialog.dart';
 
@@ -29,7 +29,7 @@ Future<void> _handleCall(MethodCall call) async {
 }
 
 Future<void> _openSettings() async {
-  final navigator = rootNavigatorKey.currentState;
+  final navigator = TerminalWindows.appMenuNavigator();
   if (navigator == null || _settingsOpen) return;
   _settingsOpen = true;
   await showSettingsDialogOn<void>(navigator);
@@ -37,7 +37,7 @@ Future<void> _openSettings() async {
 }
 
 Future<void> _openAbout(Map<Object?, Object?> info) async {
-  final navigator = rootNavigatorKey.currentState;
+  final navigator = TerminalWindows.appMenuNavigator();
   if (navigator == null || _aboutOpen) return;
   _aboutOpen = true;
   await showAppAboutDialogOn(

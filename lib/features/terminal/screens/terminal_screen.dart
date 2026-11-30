@@ -5,6 +5,7 @@ import 'package:panes/panes.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app_breakpoints.dart';
+import '../../../terminal_windowing.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/settings_dialog.dart';
 import '../providers/terminal_tabs_provider.dart';
@@ -26,7 +27,9 @@ const double _sidebarMaxWidth = 420;
 /// 的抽屉。两种布局共享同一份标签状态，切换窗口宽度不会中断任何终端会话。
 class TerminalScreen extends StatefulWidget {
   /// 创建终端工作区。
-  const TerminalScreen({super.key});
+  const TerminalScreen({super.key, this.createInitialTab = true});
+
+  final bool createInitialTab;
 
   @override
   State<TerminalScreen> createState() => _TerminalScreenState();
@@ -64,9 +67,11 @@ class _TerminalScreenState extends State<TerminalScreen> {
     // 启动即创建首个标签；焦点由 provider 在标签建好后授予。
     // createTab 开头会同步 notifyListeners，initState 仍处于 build 阶段，
     // 直接调用会触发 markNeedsBuild during build，因此推迟到首帧之后。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_provider.createTab());
-    });
+    if (widget.createInitialTab) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_provider.createTab());
+      });
+    }
   }
 
   @override
@@ -141,6 +146,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
       appBar: AppBar(
         title: Text(_provider.activeTab?.title ?? '终端'),
         actions: [
+          if (supportsMultipleWindows)
+            IconButton(
+              onPressed: () =>
+                  TerminalWindowScope.maybeOf(context)?.window.manager
+                      .createWindow(),
+              icon: const Icon(Icons.add_box_outlined),
+              tooltip: '新建窗口',
+            ),
           IconButton(
             onPressed: _provider.isCreating ? null : _createTab,
             icon: const Icon(Icons.add),

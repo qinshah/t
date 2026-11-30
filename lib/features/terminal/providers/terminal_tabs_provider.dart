@@ -16,6 +16,13 @@ typedef TerminalSessionFactory = Future<ITerminalSession> Function(
   VtTerminalTheme theme,
 );
 
+/// 全进程分配标签 id，避免不同窗口生成相同的 id。
+abstract final class TerminalIdAllocator {
+  static int _next = 0;
+
+  static int next() => ++_next;
+}
+
 /// 多终端标签的唯一真相来源。
 ///
 /// 标签顺序、激活项与它们的会话都集中在这里；UI 只读取快照并调用
@@ -39,10 +46,9 @@ class TerminalTabsProvider extends ChangeNotifier {
   VtTerminalTheme _terminalTheme;
 
   /// 最后一个标签被关闭后的回调；用于按偏好自动退出应用。
-  final VoidCallback? onLastTabClosed;
+  VoidCallback? onLastTabClosed;
 
   String? _activeId;
-  int _counter = 0;
   bool _creating = false;
   bool _disposed = false;
   Object? _lastError;
@@ -87,10 +93,10 @@ class TerminalTabsProvider extends ChangeNotifier {
         unawaited(session.dispose());
         return;
       }
-      _counter++;
+      final id = TerminalIdAllocator.next();
       final tab = TerminalTab(
-        id: 'terminal-$_counter',
-        title: '终端 $_counter',
+        id: 'terminal-$id',
+        title: '终端 $id',
         session: session,
       );
       _tabs.add(tab);
@@ -137,6 +143,29 @@ class TerminalTabsProvider extends ChangeNotifier {
     } else {
       _focusActiveAfterFrame();
     }
+  }
+
+  /// 摘出标签但不释放会话，用于迁移到另一窗口。
+  TerminalTab? detachTab(String id) {
+    if (_disposed) return null;
+    final index = _tabs.indexWhere((tab) => tab.id == id);
+    if (index < 0) return null;
+    final tab = _tabs.removeAt(index);
+    if (_activeId == id) {
+      _activeId = _tabs.isEmpty
+          ? null
+          : _tabs[index < _tabs.length ? index : _tabs.length - 1].id;
+    }
+    notifyListeners();
+    return tab;
+  }
+
+  /// 接入已有标签，保留原会话与滚动状态。
+  void attachTab(TerminalTab tab) {
+    if (_disposed) return;
+    _tabs.add(tab);
+    _activeId = tab.id;
+    notifyListeners();
   }
 
   /// 把焦点交给当前激活标签的终端。

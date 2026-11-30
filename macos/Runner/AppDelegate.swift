@@ -7,6 +7,7 @@ class AppDelegate: FlutterAppDelegate {
   private static let appMenuChannelName = "com.ivi.t/app_menu"
 
   private var appMenuChannel: FlutterMethodChannel?
+  private var engine: FlutterEngine?
 
   override func applicationWillFinishLaunching(_ notification: Notification) {
     super.applicationWillFinishLaunching(notification)
@@ -23,6 +24,11 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func applicationDidFinishLaunching(_ notification: Notification) {
+    // 官方 windowing 由 Dart 创建所有原生窗口，这里仅启动共享 engine。
+    let engine = FlutterEngine(name: "project", project: nil)
+    self.engine = engine
+    engine.run(withEntrypoint: nil)
+    RegisterGeneratedPlugins(registry: engine)
     super.applicationDidFinishLaunching(notification)
 
     // 提前建好通道并注册处理器，Dart 侧的 getAppInfo 才能拿到响应。
@@ -35,21 +41,14 @@ class AppDelegate: FlutterAppDelegate {
     }
   }
 
-  /// 当前窗口的 Flutter 视图控制器。
-  private var flutterViewController: FlutterViewController? {
-    NSApp.windows
-      .compactMap { $0.contentViewController as? FlutterViewController }
-      .first
-  }
-
   /// 取回（或首次创建）与 Flutter 通信的通道。
   private func menuChannel() -> FlutterMethodChannel? {
     if let channel = appMenuChannel { return channel }
-    guard let controller = flutterViewController else { return nil }
+    guard let engine = engine else { return nil }
 
     let channel = FlutterMethodChannel(
       name: Self.appMenuChannelName,
-      binaryMessenger: controller.engine.binaryMessenger
+      binaryMessenger: engine.binaryMessenger
     )
     channel.setMethodCallHandler { call, result in
       switch call.method {
@@ -93,7 +92,7 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    return true
+    return false
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {

@@ -1,7 +1,8 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:ui' show AppExitType;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:panes/panes.dart';
 import 'package:provider/provider.dart';
 
@@ -17,7 +18,20 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 ///
 /// 终端区域由 ghostty_dart_flutter 自绘，其余界面使用 Material 组件。
 class TerminalApp extends StatefulWidget {
-  const TerminalApp({super.key});
+  const TerminalApp({
+    super.key,
+    this.tabs,
+    this.createInitialTab = true,
+    this.navigatorKey,
+  });
+
+  /// 多窗口时由窗口协调层提供；单窗口时由本组件创建。
+  final TerminalTabsProvider? tabs;
+
+  /// 新窗口只有在明确需要首个标签时才创建。
+  final bool createInitialTab;
+
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   State<TerminalApp> createState() => _TerminalAppState();
@@ -26,23 +40,33 @@ class TerminalApp extends StatefulWidget {
 class _TerminalAppState extends State<TerminalApp> {
   late final SettingsProvider _settings;
   late final TerminalTabsProvider _tabs;
+  late final GlobalKey<NavigatorState> _navigatorKey;
+  bool _ownsTabs = false;
 
   @override
   void initState() {
     super.initState();
     _settings = context.read<SettingsProvider>();
-    _tabs = TerminalTabsProvider(
-      theme: _settings.terminalThemeFor(_resolvedBrightness()),
-      // 关闭最后一个终端后，按偏好决定是否退出应用。
-      onLastTabClosed: () {
-        if (_settings.quitWhenLastClosed) exit(0);
-      },
-    );
+    _navigatorKey = widget.navigatorKey ?? rootNavigatorKey;
+    _ownsTabs = widget.tabs == null;
+    _tabs =
+        widget.tabs ??
+        TerminalTabsProvider(
+          theme: _settings.terminalThemeFor(_resolvedBrightness()),
+          // 关闭最后一个终端后，按偏好决定是否退出应用。
+          onLastTabClosed: () {
+            if (_settings.quitWhenLastClosed) {
+              unawaited(
+                ServicesBinding.instance.exitApplication(AppExitType.required),
+              );
+            }
+          },
+        );
 
     // 启动时静默检查一次更新；失败不打扰用户，只有发现新版本才弹窗。
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final navigator = rootNavigatorKey.currentState;
-      if (navigator != null) {
+      final navigator = _navigatorKey.currentState;
+      if (navigator != null && widget.createInitialTab) {
         unawaited(checkForUpdates(navigator: navigator));
       }
     });
@@ -60,7 +84,7 @@ class _TerminalAppState extends State<TerminalApp> {
   void dispose() {
     // 字号是延迟写入的，退出前补一次，避免丢掉最后几秒内的调整。
     unawaited(_settings.flushTerminalFontSize());
-    _tabs.dispose();
+    if (_ownsTabs) _tabs.dispose();
     super.dispose();
   }
 
@@ -73,12 +97,12 @@ class _TerminalAppState extends State<TerminalApp> {
           value: _tabs,
           child: MaterialApp(
             title: 't',
-            navigatorKey: rootNavigatorKey,
+            navigatorKey: _navigatorKey,
             debugShowCheckedModeBanner: false,
             theme: _buildTheme(Brightness.light),
             darkTheme: _buildTheme(Brightness.dark),
             themeMode: settings.themeMode,
-            home: const TerminalScreen(),
+            home: TerminalScreen(createInitialTab: widget.createInitialTab),
           ),
         );
       },

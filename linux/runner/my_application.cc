@@ -10,7 +10,12 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlEngine* engine;
 };
+
+// The SDK's multi-window implementation starts an engine without an implicit
+// view. fl_view_new_for_engine() adds every main window to this same engine.
+extern "C" gboolean fl_engine_start(FlEngine* engine, GError** error);
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
@@ -58,7 +63,14 @@ static void my_application_activate(GApplication* application) {
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
 
-  FlView* view = fl_view_new(project);
+  self->engine = fl_engine_new(project);
+  g_autoptr(GError) error = nullptr;
+  if (!fl_engine_start(self->engine, &error)) {
+    g_warning("Failed to start Flutter engine: %s", error->message);
+    g_application_quit(application);
+    return;
+  }
+  FlView* view = fl_view_new_for_engine(self->engine);
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
   // for transparent.
@@ -121,6 +133,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->engine);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

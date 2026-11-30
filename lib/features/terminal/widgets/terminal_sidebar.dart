@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_context_menu/flutter_context_menu.dart';
+
+import '../../../terminal_windowing.dart';
 
 import '../models/terminal_tab.dart';
 import '../providers/terminal_tabs_provider.dart';
@@ -32,6 +35,12 @@ class TerminalSidebar extends StatelessWidget {
     if (context.findAncestorWidgetOfExactType<Drawer>() != null) {
       Navigator.of(context).pop();
     }
+  }
+
+  /// 新建一个带终端的窗口；只有开启 windowing 的构建才会渲染该入口。
+  void _createWindow(BuildContext context) {
+    TerminalWindowScope.maybeOf(context)?.window.manager.createWindow();
+    _closeDrawerIfNeeded(context);
   }
 
   @override
@@ -67,6 +76,13 @@ class TerminalSidebar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
+                  if (supportsMultipleWindows)
+                    IconButton(
+                      onPressed: () => _createWindow(context),
+                      icon: const Icon(Icons.add_box_outlined, size: 20),
+                      tooltip: '新建窗口',
+                      visualDensity: VisualDensity.compact,
+                    ),
                   IconButton(
                     onPressed: provider.isCreating
                         ? null
@@ -150,6 +166,50 @@ class _TabTile extends StatelessWidget {
         ? scheme.onSecondaryContainer
         : scheme.onSurfaceVariant;
 
+    if (!supportsMultipleWindows) return _tile(theme, scheme, foreground);
+
+    final scope = TerminalWindowScope.of(context);
+    return ListenableBuilder(
+      // 窗口列表变化影响「窗口 N」项；标签数量变化影响「新窗口」是否可用，
+      // 两者都要监听，否则删/加标签后菜单不会重建。
+      listenable: Listenable.merge([scope.window.manager, scope.window.tabs]),
+      builder: (context, _) {
+        // 只有 1 个标签时把唯一标签搬去新窗口等于原地换窗口，禁用该项。
+        final canMoveToNewWindow = scope.window.tabs.tabs.length > 1;
+        return ContextMenuRegion<TerminalWindowTarget>(
+          contextMenu: ContextMenu<TerminalWindowTarget>(
+            entries: [
+              MenuItem<TerminalWindowTarget>.submenu(
+                label: const Text('移动到…'),
+                items: [
+                  for (final window in scope.window.manager.otherWindows(
+                    scope.window,
+                  ))
+                    MenuItem<TerminalWindowTarget>(
+                      label: Text('窗口 ${window.number}'),
+                      value: TerminalWindowTarget(window),
+                    ),
+                  MenuItem<TerminalWindowTarget>(
+                    label: const Text('新窗口'),
+                    value: const TerminalWindowTarget.newWindow(),
+                    enabled: canMoveToNewWindow,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          onItemSelected: (target) {
+            if (target != null) {
+              scope.window.manager.moveTab(scope.window, tab.id, target);
+            }
+          },
+          child: _tile(theme, scheme, foreground),
+        );
+      },
+    );
+  }
+
+  Widget _tile(ThemeData theme, ColorScheme scheme, Color foreground) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
