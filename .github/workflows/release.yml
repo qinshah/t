@@ -103,14 +103,23 @@ jobs:
       - name: Install Flutter (oh fork with windowing)
         shell: bash
         run: |
-          git clone --depth 1 --branch "$FLUTTER_REF" "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
+          # 不能用 --depth 1：浅克隆没有 tag，flutter 会算出 0.0.0-unknown，
+          # 导致 pub 解析时 "requires Flutter SDK >=3.27" 判定失败。
+          git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
       - name: Enable windowing feature
         run: flutter config --enable-windowing
 
-      - name: Show Flutter and Dart versions
-        run: flutter --version
+      - name: Verify Flutter SDK version
+        shell: bash
+        run: |
+          v="$(flutter --version | head -1)"
+          echo "$v"
+          if [[ "$v" == *"0.0.0-unknown"* ]]; then
+            echo "::error::Flutter SDK 版本解析为 0.0.0-unknown，检查 clone 是否丢失 tag"
+            exit 1
+          fi
 
       - run: flutter pub get
 
@@ -139,14 +148,23 @@ jobs:
       - name: Install Flutter (oh fork with windowing)
         shell: bash
         run: |
-          git clone --depth 1 --branch "$FLUTTER_REF" "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
+          # 不能用 --depth 1：浅克隆没有 tag，flutter 会算出 0.0.0-unknown，
+          # 导致 pub 解析时 "requires Flutter SDK >=3.27" 判定失败。
+          git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
       - name: Enable windowing feature
         run: flutter config --enable-windowing
 
-      - name: Show Flutter and Dart versions
-        run: flutter --version
+      - name: Verify Flutter SDK version
+        shell: bash
+        run: |
+          v="$(flutter --version | head -1)"
+          echo "$v"
+          if [[ "$v" == *"0.0.0-unknown"* ]]; then
+            echo "::error::Flutter SDK 版本解析为 0.0.0-unknown，检查 clone 是否丢失 tag"
+            exit 1
+          fi
 
       - run: flutter pub get
 
@@ -173,14 +191,23 @@ jobs:
       - name: Install Flutter (oh fork with windowing)
         shell: bash
         run: |
-          git clone --depth 1 --branch "$FLUTTER_REF" "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
+          # 不能用 --depth 1：浅克隆没有 tag，flutter 会算出 0.0.0-unknown，
+          # 导致 pub 解析时 "requires Flutter SDK >=3.27" 判定失败。
+          git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
       - name: Enable windowing feature
         run: flutter config --enable-windowing
 
-      - name: Show Flutter and Dart versions
-        run: flutter --version
+      - name: Verify Flutter SDK version
+        shell: bash
+        run: |
+          v="$(flutter --version | head -1)"
+          echo "$v"
+          if [[ "$v" == *"0.0.0-unknown"* ]]; then
+            echo "::error::Flutter SDK 版本解析为 0.0.0-unknown，检查 clone 是否丢失 tag"
+            exit 1
+          fi
 
       - run: flutter pub get
 
