@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_pty_new/flutter_pty_new.dart';
 import 'package:ghostty_dart_flutter/ghostty_dart_flutter.dart';
 
+import 'ohos_root_shell.dart';
+import 'terminal_backend.dart';
 import 'terminal_session.dart';
 import 'terminal_shell.dart';
 
@@ -13,38 +15,61 @@ import 'terminal_shell.dart';
 ///
 /// libghostty-vt 负责 VT 解析、屏幕缓冲与重绘；flutter_pty_new 负责真正
 /// 跑 Shell。两者之间只连三根线：
-///   * PTY 输出 → `controller.writeBytes`
-///   * `controller.onOutput` → PTY 写入
-///   * `controller.onResize` → PTY 尺寸
+///   * 后端输出 → `controller.writeBytes`
+///   * `controller.onOutput` → 后端写入
+///   * `controller.onResize` → 后端尺寸
 ///
-/// PTY 延迟到首次拿到真实行列数（首帧布局完成）时才启动，避免用 80×24
-/// 的假尺寸起进程，让全屏程序一上来就按错误宽度排版。
+/// 鸿蒙开发镜像上还会先探测回环 root telnetd：拿到特权通道就直接用它，
+/// 拿不到再回退到应用 uid 的 PTY。普通 PTY 延迟到首次拿到真实行列数
+/// （首帧布局完成）时才启动，避免用 80×24 的假尺寸起进程，让全屏程序
+/// 一上来就按错误宽度排版。
 class LocalPtySession implements ITerminalSession {
   LocalPtySession._({required this.shell});
 
-  /// 创建一个本地 PTY 会话。
+  /// 创建一个本地终端会话。
   ///
   /// [shell] 仅用于测试注入；生产按平台自动推导。
   /// [theme] 是启动时的终端配色，之后可通过 [applyTheme] 覆盖。
-  factory LocalPtySession.create({
+  /// [connectRoot] 仅用于测试注入 root 通道；生产按平台自行探测。
+  static Future<LocalPtySession> create({
     ShellSpec? shell,
     VtTerminalTheme theme = VtTerminalTheme.defaultTheme,
-  }) {
+    Future<TerminalBackend?> Function()? connectRoot,
+  }) async {
     final spec =
         shell ??
         resolveShellSpec(
           operatingSystem: Platform.operatingSystem,
           environment: Platform.environment,
         );
+    // root 通道必须在返回会话前确定，否则标签已经建好却要等首帧才知道
+    // 用的是哪个身份。探测失败一律回退当前用户，不影响启动。
+    final root = await _tryConnectRoot(connectRoot);
+
     final session = LocalPtySession._(shell: spec);
     // 回调在视图开始写数据之后才会触发，此时控制器已经就绪。
     session._controller = VtTerminalController(
       theme: theme,
-      onOutput: session._writeToPty,
+      onOutput: session._writeToBackend,
       onResize: (cols, rows, pixelWidth, pixelHeight) =>
           session._resize(cols, rows),
     );
+    if (root != null) session._attach(root);
     return session;
+  }
+
+  /// 探测设备特权通道；没有 `connectRoot` 时只在鸿蒙上尝试回环 telnetd。
+  static Future<TerminalBackend?> _tryConnectRoot(
+    Future<TerminalBackend?> Function()? connectRoot,
+  ) async {
+    try {
+      if (connectRoot != null) return await connectRoot();
+      if (Platform.operatingSystem != 'ohos') return null;
+      return await OhosRootShell.connect();
+    } catch (error, stackTrace) {
+      debugPrint('LocalPtySession: root 通道探测失败，回退当前用户: $error\n$stackTrace');
+      return null;
+    }
   }
 
   late final VtTerminalController _controller;
@@ -64,7 +89,7 @@ class LocalPtySession implements ITerminalSession {
   /// 本次会话用于启动 Shell 的参数。
   final ShellSpec shell;
 
-  Pty? _pty;
+  TerminalBackend? _backend;
   StreamSubscription<Uint8List>? _output;
   bool _exited = false;
   bool _disposed = false;
@@ -78,12 +103,12 @@ class LocalPtySession implements ITerminalSession {
     if (_disposed || _exited) return;
     if (cols <= 0 || rows <= 0) return;
 
-    final pty = _pty;
-    if (pty == null) {
+    final backend = _backend;
+    if (backend == null) {
       _startPty(cols, rows);
       return;
     }
-    pty.resize(rows, cols);
+    backend.resize(rows, cols);
   }
 
   /// 启动 PTY 并接好双向管线。
@@ -92,10 +117,7 @@ class LocalPtySession implements ITerminalSession {
   /// 让界面仍有一个可解释的状态。
   void _startPty(int cols, int rows) {
     try {
-      final pty = _createPty(cols, rows);
-      _pty = pty;
-      _output = pty.output.listen(controller.writeBytes);
-      unawaited(pty.exitCode.then((_) => _markExited()));
+      _attach(_createPty(cols, rows));
     } catch (error, stackTrace) {
       debugPrint('LocalPtySession: 启动 PTY 失败: $error\n$stackTrace');
       _markExited();
@@ -103,13 +125,23 @@ class LocalPtySession implements ITerminalSession {
     }
   }
 
-  void _writeToPty(Uint8List data) {
+  /// 接上后端：输出进终端，退出时标记会话结束。
+  void _attach(TerminalBackend backend) {
+    _backend = backend;
+    _output = backend.output.listen(
+      controller.writeBytes,
+      onError: (Object _) => _markExited(),
+    );
+    unawaited(backend.exitCode.then((_) => _markExited()));
+  }
+
+  void _writeToBackend(Uint8List data) {
     if (_disposed || _exited || data.isEmpty) return;
     try {
-      _pty?.write(data);
+      _backend?.write(data);
     } catch (error) {
       // PTY 已关闭时写入失败；进程退出会通过 exitCode 反映出来。
-      debugPrint('LocalPtySession: 写入 PTY 失败: $error');
+      debugPrint('LocalPtySession: 写入后端失败: $error');
     }
   }
 
@@ -120,7 +152,7 @@ class LocalPtySession implements ITerminalSession {
   /// `flutter run` 启动时工作目录是工程根目录，直接加载会失败。
   /// 这里在构造期间临时把工作目录切到 app bundle 的 `Contents/Frameworks`，
   /// 让库自身的相对路径命中；Shell 的起始目录因此必须显式指定。
-  Pty _createPty(int cols, int rows) {
+  TerminalBackend _createPty(int cols, int rows) {
     final workingDirectory = shell.workingDirectory;
     if (!Platform.isMacOS) {
       return _spawn(cols, rows, workingDirectory);
@@ -138,14 +170,16 @@ class LocalPtySession implements ITerminalSession {
     }
   }
 
-  Pty _spawn(int cols, int rows, String? workingDirectory) {
-    return Pty.start(
-      shell.program,
-      arguments: shell.arguments,
-      workingDirectory: workingDirectory,
-      environment: shell.environment,
-      rows: rows,
-      columns: cols,
+  TerminalBackend _spawn(int cols, int rows, String? workingDirectory) {
+    return _PtyTerminalBackend(
+      Pty.start(
+        shell.program,
+        arguments: shell.arguments,
+        workingDirectory: workingDirectory,
+        environment: shell.environment,
+        rows: rows,
+        columns: cols,
+      ),
     );
   }
 
@@ -169,21 +203,43 @@ class LocalPtySession implements ITerminalSession {
     _output = null;
     await output?.cancel();
 
-    final pty = _pty;
-    _pty = null;
-    if (pty != null) {
-      try {
-        // Unix 上交互式 bash/zsh 会忽略 SIGTERM，用 SIGHUP 才能像关窗口一样
-        // 结束 Shell；Windows 没有信号，按默认终止。
-        pty.kill(
-          Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sighup,
-        );
-      } catch (_) {
-        // 进程可能已经自然退出，kill 失败不应阻塞资源释放。
-      }
-    }
+    final backend = _backend;
+    _backend = null;
+    backend?.kill();
 
     controller.dispose();
     focusNode.dispose();
+  }
+}
+
+/// 把 flutter_pty_new 的 [Pty] 适配成 [TerminalBackend]。
+class _PtyTerminalBackend implements TerminalBackend {
+  _PtyTerminalBackend(this._pty);
+
+  final Pty _pty;
+
+  @override
+  Stream<Uint8List> get output => _pty.output;
+
+  @override
+  Future<int> get exitCode => _pty.exitCode;
+
+  @override
+  void write(Uint8List data) => _pty.write(data);
+
+  @override
+  void resize(int rows, int columns) => _pty.resize(rows, columns);
+
+  @override
+  void kill() {
+    try {
+      // Unix 上交互式 bash/zsh 会忽略 SIGTERM，用 SIGHUP 才能像关窗口一样
+      // 结束 Shell；Windows 没有信号，按默认终止。
+      _pty.kill(
+        Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sighup,
+      );
+    } catch (_) {
+      // 进程可能已经自然退出，kill 失败不应阻塞资源释放。
+    }
   }
 }

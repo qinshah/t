@@ -66,5 +66,31 @@ void main() {
       expect(spec.environment, containsPair('APPDATA', r'C:\Users\me\AppData\Roaming'));
       expect(spec.environment?['TERM'], isNull);
     });
+
+    test('OHOS 补齐系统 PATH 并注入 TERM', () {
+      final spec = resolveShellSpec(
+        operatingSystem: 'ohos',
+        environment: const {'HOME': '/data/storage/el2/base/files'},
+        fileExists: (_) => true,
+        directoryExists: (path) => path == '/data/storage/el2/base/files',
+      );
+
+      expect(spec.program, '/bin/sh');
+      expect(spec.workingDirectory, '/data/storage/el2/base/files');
+      expect(spec.environment?['PATH'], '/usr/local/bin:/bin:/usr/bin');
+      expect(spec.environment?['TERM'], 'xterm-256color');
+    });
+
+    test('OHOS 已有系统目录的 PATH 不做追加', () {
+      final spec = resolveShellSpec(
+        operatingSystem: 'ohos',
+        environment: const {'PATH': '/data/bin:/bin'},
+        fileExists: (_) => true,
+        directoryExists: (_) => false,
+      );
+
+      expect(spec.environment?['PATH'], '/data/bin:/bin');
+      expect(spec.workingDirectory, isNull);
+    });
   });
 }

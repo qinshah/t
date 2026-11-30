@@ -51,6 +51,7 @@ ShellSpec resolveShellSpec({
   return switch (operatingSystem) {
     'windows' => _windowsShell(environment, fs),
     'android' => _androidShell(environment, fs),
+    'ohos' => _ohosShell(environment, fs),
     // macOS 的 GUI app 继承 launchd 的精简 PATH，只有登录 Shell 会执行
     // `/etc/zprofile` 的 path_helper 补齐 Homebrew 等路径，与 Terminal.app 一致。
     'macos' => _posixShell(environment, fs, login: true),
@@ -94,8 +95,7 @@ Iterable<String?> _windowsHomeCandidates(Map<String, String> env) sync* {
   }
 }
 
-ShellSpec _androidShell(Map<String, String> env, _FsProbe fs) {
-  // 安卓 app 进程一般没有可用的 `HOME`，`cd` 不带参数会直接报
+ShellSpec _androidShell(Map<String, String> env, _FsProbe fs) {  // 安卓 app 进程一般没有可用的 `HOME`，`cd` 不带参数会直接报
   // "no home directory"，因此把外部存储根目录同时作为起始目录和 `HOME`。
   final home = fs.firstDirectory([androidExternalStorage, env['HOME']]);
   return ShellSpec(
@@ -110,6 +110,33 @@ ShellSpec _androidShell(Map<String, String> env, _FsProbe fs) {
     workingDirectory: home,
     environment: {..._termEnvironment(env), 'HOME': ?home},
   );
+}
+
+ShellSpec _ohosShell(Map<String, String> env, _FsProbe fs) {
+  // 鸿蒙应用沙箱继承到的环境往往既没有 `HOME`，`PATH` 也不含 `/bin`，
+  // 交互式 Shell 里 `ls`、`id` 会直接报 not found。这里显式补齐系统路径，
+  // 并在有 `HOME` 时用它作为起始目录。
+  return ShellSpec(
+    program: fs.firstFile([env['SHELL'], '/bin/sh']) ?? '/bin/sh',
+    workingDirectory: fs.firstDirectory([env['HOME']]),
+    environment: {
+      ..._termEnvironment(env),
+      'PATH': _ohosPath(env['PATH']),
+    },
+  );
+}
+
+/// 鸿蒙系统的可执行文件目录；root 通道与 `hdc shell` 都用这套路径。
+const String _ohosDefaultPath = '/usr/local/bin:/bin:/usr/bin';
+
+/// 继承的 `PATH` 缺少系统目录时追加默认值，已有 `PATH` 保持不变。
+String _ohosPath(String? inherited) {
+  if (inherited == null || inherited.isEmpty) return _ohosDefaultPath;
+  final entries = inherited.split(':');
+  if (entries.contains('/bin') || entries.contains('/usr/bin')) {
+    return inherited;
+  }
+  return '$inherited:$_ohosDefaultPath';
 }
 
 ShellSpec _posixShell(
