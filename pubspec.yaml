@@ -10,18 +10,30 @@ dependencies:
   device_info_plus: ^13.3.0
   flutter:
     sdk: flutter
-  flutter_pty_new: ^1.0.0
-  # 终端渲染与 VT 引擎，来自 third/ghostty_dart 子模块。
+  flutter_pty_new:
+    path: third/flutter_pty_new
   ghostty_dart: any
   ghostty_dart_flutter:
     path: third/ghostty_dart/packages/ghostty_dart_flutter
   http: ^1.6.0
   package_info_plus: ^10.2.2
   panes: ^1.6.0
-  path_provider: ^2.1.6
+  # 鸿蒙适配 fork：官方 path_provider 没有 ohos 实现，读取偏好会抛
+  # MissingPluginException，导致设置无法落盘。
+  path_provider:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/path_provider/path_provider
+      ref: br_path_provider-v2.1.4_ohos_dev
   permission_handler: ^13.0.2
   provider: ^6.1.5
   url_launcher: ^6.3.3
+  # url_launcher 的鸿蒙联邦实现；不声明时 ohos 构建里没有对应的通道实现。
+  url_launcher_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages
+      path: packages/url_launcher/url_launcher_ohos
+      ref: br_url_launcher-v6.3.2_ohos_dev
 
 # ghostty_dart_flutter 的托管约束指向 pub.dev 上的 ghostty_dart，
 # 这里统一覆盖到同一个子模块，避免两份不同版本的引擎。

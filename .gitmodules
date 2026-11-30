@@ -1,3 +1,7 @@
 [submodule "third/ghostty_dart"]
 	path = third/ghostty_dart
 	url = https://github.com/qinshah/ghostty_dart
+[submodule "third/flutter_pty_new"]
+	path = third/flutter_pty_new
+	url = https://github.com/qinshah/flutter_pty_new.git
+	branch = ohos

@@ -129,10 +129,9 @@ packages:
   flutter_pty_new:
     dependency: "direct main"
     description:
-      name: flutter_pty_new
-      sha256: "8894d9e7b4e85af5d6c080bc18d14956a0023e8394f96e81e8ab5c3528e7a0c2"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
+      path: "third/flutter_pty_new"
+      relative: true
+    source: path
     version: "1.0.0"
   flutter_test:
     dependency: "direct dev"
@@ -337,11 +336,12 @@ packages:
   path_provider:
     dependency: "direct main"
     description:
-      name: path_provider
-      sha256: a7f4874f987173da295a61c181b8ee71dab59b332a486b391babf26a1b884825
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "2.1.6"
+      path: "packages/path_provider/path_provider"
+      ref: "br_path_provider-v2.1.4_ohos_dev"
+      resolved-ref: bbd0890b40703da9b2a7e7ff980125dd449ee272
+      url: "https://gitcode.com/CPF-Flutter/flutter_packages.git"
+    source: git
+    version: "2.1.4"
   path_provider_android:
     dependency: transitive
     description:
@@ -366,6 +366,15 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.2.2"
+  path_provider_ohos:
+    dependency: transitive
+    description:
+      path: "packages/path_provider/path_provider_ohos"
+      ref: "br_path_provider-v2.1.4_ohos"
+      resolved-ref: "72d595ad044510941f801bb6eab0a3641b8043f7"
+      url: "https://gitcode.com/openharmony-sig/flutter_packages.git"
+    source: git
+    version: "2.2.9"
   path_provider_platform_interface:
     dependency: transitive
     description:
@@ -571,6 +580,15 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "3.2.6"
+  url_launcher_ohos:
+    dependency: "direct main"
+    description:
+      path: "packages/url_launcher/url_launcher_ohos"
+      ref: "br_url_launcher-v6.3.2_ohos_dev"
+      resolved-ref: "7cc2dc908f47a273bd960184b13a80c11a304071"
+      url: "https://gitcode.com/CPF-Flutter/flutter_packages"
+    source: git
+    version: "6.3.2"
   url_launcher_platform_interface:
     dependency: transitive
     description:
