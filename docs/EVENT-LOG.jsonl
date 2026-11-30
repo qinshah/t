@@ -1,0 +1,9 @@
+{"ts":"2026-11-30T00:00:00Z","phase":"requirements","role":"orchestrator","status":"started","note":"mode=standard, incremental multi-window"}
+{"ts":"2026-11-30T00:10:00Z","phase":"requirements","role":"product-manager","status":"needs_input","artifacts":["docs/prd/PRD.md"],"note":"Q-001 platform scope / Q-002 window naming / Q-003 zero-tab handling"}
+{"ts":"2026-11-30T01:00:00Z","phase":"requirements","role":"orchestrator","status":"decided","note":"Q-001=A desktop3+Android/OHOS single-window; Q-002=A window numbering; Q-003=A zero-tab close rule"}
+{"ts":"2026-11-30T01:00:00Z","phase":"architecture","role":"orchestrator","status":"decided","note":"route=official Flutter windowing (single engine multi-view); rejected desktop_multi_window and multi_window_manager"}
+{"ts":"2026-11-30T01:20:00Z","phase":"requirements","role":"product-manager","status":"done","artifacts":["docs/prd/PRD.md"],"note":"T-PRD-002 revised to confirmed; Q refs only in decision log"}
+{"ts":"2026-11-30T01:40:00Z","phase":"requirements","role":"reviewer","status":"needs_revision","artifacts":["docs/reviews/doc/DOC-REVIEW-PRD-001-r1.md"],"note":"r1 reviewed pre-confirmation PRD; H-1 (macOS no Cmd+W close) verified still valid"}
+{"ts":"2026-11-30T02:00:00Z","phase":"architecture","role":"orchestrator","status":"cancelled","note":"user decided to skip ARCH/DEV-PLAN/reviews and go straight to implementation; empty ARCH.md skeleton removed"}
+{"ts":"2026-11-30T02:00:00Z","phase":"development","role":"flutter-developer","status":"started","note":"implement 3 requirements only; no Cmd+W, no refactor, no test matrix, no third/ changes"}
+{"ts":"2026-12-01T00:30:00Z","phase":"development","role":"flutter-developer","status":"done","note":"3 requirements implemented; macOS verified a/b/c/d/e1; e3/f unverified; analyze 0 error; build ok"}
