@@ -9,7 +9,7 @@
 
 | 工具 | 用途 |
 |------|------|
-| `dtd` | 连接 Dart Tooling Daemon（`listDtdUris` 可能为空，直接用 `flutter run --print-dtd` 打印的 URI `connect`） |
+| `dtd` | 连接 Dart Tooling Daemon（`listDtdUris` 可能为空，直接用 `flutter run --print-dtd` 打印的 URI `connect`；鸿蒙上 `run` 不打印，改用下文的 `flutter attach --print-dtd`） |
 | `hot_reload` | 热重载（保留状态应用代码改动） |
 | `hot_restart` | 热重启（重置状态，含全局 const 更新） |
 | `get_runtime_errors` | 获取运行时报错（可顺便清空旧错误） |
@@ -41,13 +41,13 @@
 
 项目使用 **mise** 管理开发工具版本：
 
-- **Flutter**: oh-3.47.7（鸿蒙版 Flutter SDK，Dart 3.13.5）
+- **Flutter**: oh-3.50（鸿蒙版 Flutter SDK，Dart 3.14.0）
 - **Dart**: 随 Flutter 安装
 
 `ghostty_dart_flutter` 要求 `flutter >= 3.47.0`，低于该版本的 SDK 无法解析依赖。
-CI 的 Flutter 版本固定在 `.github/workflows/release.yml`，取与本地 mise
-版本同一 minor 的最新 patch（本地 `oh-3.47.7` → CI `3.47.9`），并满足
-`pubspec.yaml` 的 `environment.sdk`（当前 `^3.13.5`）。
+本机 mise 当前为 `oh-3.50`（`Flutter 3.50.0+ohos-0.0.1-pre`）；CI 的 Flutter
+版本固定在 `.github/workflows/release.yml`，升级本地 SDK 时要同步该文件，并
+保证满足 `pubspec.yaml` 的 `environment.sdk`（当前 `^3.13.5`）。
 
 ### 环境激活
 
@@ -144,6 +144,61 @@ dart pub create -t package [package_name]
    flutter build ios    # iOS
    ```
 
+### 鸿蒙（OpenHarmony / HarmonyOS）
+
+鸿蒙目标使用 oh-flutter SDK（`flutter --version` 带 `+ohos`），构建与调试细节：
+
+- **工具链**：DevEco 的 hdc / hvigor / ohpm 需要在本机可用；把
+  `<DEVECO_HOME>/sdk/default/openharmony/toolchains` 加入 `PATH`，hvigor 报
+  `Unable to locate an OpenHarmony SDK` 时再导出
+  `OHOS_SDK_HOME=<DEVECO_HOME>/sdk/default/openharmony/native`。
+- **连接设备**：网络调试用 `hdc tconn <ip>:10178`；确认三个事实：
+  ```bash
+  hdc list targets
+  hdc shell "param get const.ohos.apiversion; param get const.product.devicetype; param get const.product.cpu.abilist"
+  ```
+- **形态与 API**：`ohos/entry/src/main/module.json5` 的 `deviceTypes` 必须包含
+  目标形态（PC 至少 `2in1`、`default`，否则应用装得上但启动即退出）；
+  `ohos/build-profile.json5` 的 `compatibleSdkVersion` 不能高于设备 API。
+- **构建**：
+  ```bash
+  flutter build hap --debug --target-platform ohos-x64    # x86_64 PC
+  flutter build hap --debug --target-platform ohos-arm64  # 手机 / 平板
+  ```
+  产物在 `build/ohos/hap/entry-default-signed.hap`；签名配置由 DevEco 生成，
+  `ohos/local.properties` 与签名文件是机器本地内容，不要提交。
+- **图形后端**：本机测试的 PC 镜像没有可用 Vulkan 驱动，默认 Impeller 会
+  `Check failed: ohos_context_->IsValid()` 后 SIGSEGV。必须在
+  `ohos/entry/src/main/resources/rawfile/buildinfo.json5` 里设
+  `enable_impeller: false`；`--no-enable-impeller` 通过
+  `getFlutterShellArgs()` 传入通常无效。
+- **首帧栈溢出**：部分 PC 镜像的平台线程栈只有 128 KB，默认合并 UI 线程时会
+  在首帧建树时 `StackOverflowError`，界面表现为红屏
+  `FormatException: Stack overflow`。`EntryAbility.ets` 必须重写
+  `getFlutterShellArgs()` 并追加 `--no-enable-merged-platform-ui-thread`。
+- **root 与普通用户**：开发镜像会预起
+  `busybox telnetd -l /system/bin/sh -b 127.0.0.1`。新的终端会话先探测
+  `127.0.0.1:23` 的 root 通道（`OhosRootShell`），成功即用它；探测失败或普通
+  设备回退到应用 uid 的 PTY。回退路径由 `resolveShellSpec` 的 `ohos` 分支
+  补齐 `PATH=/usr/local/bin:/bin:/usr/bin`，否则 `ls`、`id` 会报 not found。
+- **构建目标 ABI**：`flutter build hap` 的 `--target-platform` 默认只有
+  `ohos-arm64`。给 x86_64 PC 打包必须显式加 `--target-platform ohos-x64`
+  （debug 与 release 都一样）；否则 HAP 里会有 `libs/x86_64/` 下的本地库，
+  却唯独缺引擎 `libflutter.so`，安装后启动即闪退（hilog 报
+  `MUSL-LDSO: load libflutter.so failed ... errno=2`）。打包后先验收：
+  ```bash
+  unzip -l build/ohos/hap/entry-default-signed.hap | grep -E 'libs/x86_64/libflutter.so|kernel_blob'
+  ```
+- **调试（DTD）**：鸿蒙后端没有 `flutter run --print-dtd` 的输出，改用
+  ```bash
+  flutter attach --print-dtd -d <device-id>
+  ```
+  把输出里的 `ws://127.0.0.1:<port>/...` 交给 dart-mcp-server 的 `dtd`
+  `connect`，即可用 `hot_reload` / `get_runtime_errors` / `widget_inspector`。
+- **已知缺口**：`package_info_plus` 没有 ohos 实现，启动时检查更新会打印
+  `MissingPluginException`（不影响启动）；`path_provider` 与 `url_launcher`
+  已换成鸿蒙适配 fork（见依赖表）。
+
 ### 调试
 
 1. **使用 Hot Reload：**
@@ -181,10 +236,13 @@ dart pub create -t package [package_name]
 - **UI：** Material 3（`useMaterial3: true`），不使用 Hux
 - **终端引擎：** `third/ghostty_dart` 子模块（`ghostty_dart` + `ghostty_dart_flutter`）
 - **PTY：** pub.dev 上的 `flutter_pty_new ^1.0.0`
-- **其他依赖：** `panes ^1.6.0`（宽屏可拖侧边栏）、`path_provider ^2.1.6`
-  （偏好文件位置）、`provider ^6.1.5`（偏好状态）、`http ^1.6.0`（GitHub
-  Release API）、`package_info_plus ^10.2.2`（读应用版本）、
-  `url_launcher ^6.3.3`（系统浏览器打开下载链接）、
+- **其他依赖：** `panes ^1.6.0`（宽屏可拖侧边栏）、
+  `path_provider`（偏好文件位置，鸿蒙用
+  `gitcode.com/CPF-Flutter/flutter_packages` 的 `br_path_provider-v2.1.4_ohos_dev`
+  分支）、`provider ^6.1.5`（偏好状态）、`http ^1.6.0`（GitHub
+  Release API）、`package_info_plus ^10.2.2`（读应用版本，暂无 ohos 实现）、
+  `url_launcher ^6.3.3` + `url_launcher_ohos`（系统浏览器打开下载链接，
+  鸿蒙实现取同一仓库的 `br_url_launcher-v6.3.2_ohos_dev` 分支）、
   `device_info_plus ^13.3.0`（读取 Android ABI，选择对应 APK）
 - **范围：** 应用只提供终端功能，不内置 MCP 服务、driver 入口或调试脚本
 

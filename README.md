@@ -108,8 +108,12 @@ path 依赖会与它冲突；因此根 `pubspec.yaml` 用 `dependency_overrides`
 - **flutter_pty_new 在 macOS 上按相对路径加载动态库**
   （`flutter_pty_new.framework/flutter_pty_new`）。`LocalPtySession` 在构造 PTY
   期间也会临时切到 `Contents/Frameworks` 再切回，作为双保险。
-- **没有 Web 与 ohos 支持**：`ghostty_dart` 目前只有原生后端（wasm 计划中），
-  平台声明不含 ohos；这两个目标构建会失败。
+- **不支持 Web**：浏览器没有 PTY，`ghostty_dart` 的 wasm 后端也尚未完成。
+- **ohos 使用鸿蒙版 Flutter SDK**：用 oh-flutter 构建（`flutter build hap
+  --target-platform ohos-x64/ohos-arm64`），`libghostty-vt.so` 由构建钩子按
+  目标 ABI 产出；官方 Flutter SDK 没有 `ohos` 目标，构建会失败。
+  运行前需要处理 PC 镜像的图形后端与 128 KB 线程栈（见 `AGENTS.md` 的
+  「鸿蒙」小节）。
 - **子模块有一处本地兼容改动**：鸿蒙版 Flutter SDK 的 `TargetPlatform` 多了
   `ohos`，`ghostty_dart_flutter` 里穷尽的 switch 无法编译，已把
   `terminal_shortcuts.dart` 的非 Apple 分支改成通配符。升级子模块后需要重新
@@ -136,7 +140,9 @@ lib/
         │   └── terminal_tabs_provider.dart  # 标签列表、激活项、会话生命周期
         ├── services/
         │   ├── terminal_session.dart     # ITerminalSession 接口
-        │   ├── local_pty_session.dart    # PTY ↔ VtTerminalController 接线
+        │   ├── terminal_backend.dart     # 终端字节流后端接口（PTY / root 通道）
+        │   ├── local_pty_session.dart    # 后端 ↔ VtTerminalController 接线
+        │   ├── ohos_root_shell.dart      # 鸿蒙回环 telnetd root 通道
         │   └── terminal_shell.dart       # 按平台推导 Shell 参数
         ├── screens/
         │   └── terminal_screen.dart      # 断点式侧边栏 / 抽屉布局
@@ -187,6 +193,6 @@ third/ghostty_dart/                   # git 子模块（终端引擎与 widget�
 ## 已知限制
 
 - SSH 终端尚未实现。
-- 不支持 Web（浏览器没有 PTY，ghostty 的 wasm 后端也未完成）与 ohos。
+- 不支持 Web（浏览器没有 PTY，ghostty 的 wasm 后端也未完成）。
 - 高吞吐输出（如 `yes`）未做额外限流，依赖引擎的滚动缓冲上限。
 - 终端搜索、分屏、自定义配色不在当前范围。
