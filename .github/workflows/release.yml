@@ -108,8 +108,13 @@ jobs:
           git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
-      - name: Enable windowing feature
-        run: flutter config --enable-windowing
+      - name: Configure Flutter (windowing on, ohos off)
+        shell: bash
+        run: |
+          flutter config --enable-windowing
+          # CI 没有鸿蒙 SDK；项目含 ohos/ 平台目录时 pub get 会强制要求
+          # HOS_SDK_HOME 并直接失败，桌面与 Android 发版不需要该特性。
+          flutter config --no-enable-ohos
 
       - name: Verify Flutter SDK version
         shell: bash
@@ -145,6 +150,10 @@ jobs:
           ref: ${{ needs.prepare.outputs.ref }}
           submodules: recursive
 
+      - name: Enable Git long paths (Windows)
+        shell: bash
+        run: git config --global core.longpaths true
+
       - name: Install Flutter (oh fork with windowing)
         shell: bash
         run: |
@@ -153,8 +162,13 @@ jobs:
           git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
-      - name: Enable windowing feature
-        run: flutter config --enable-windowing
+      - name: Configure Flutter (windowing on, ohos off)
+        shell: bash
+        run: |
+          flutter config --enable-windowing
+          # CI 没有鸿蒙 SDK；项目含 ohos/ 平台目录时 pub get 会强制要求
+          # HOS_SDK_HOME 并直接失败，桌面与 Android 发版不需要该特性。
+          flutter config --no-enable-ohos
 
       - name: Verify Flutter SDK version
         shell: bash
@@ -196,8 +210,13 @@ jobs:
           git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
-      - name: Enable windowing feature
-        run: flutter config --enable-windowing
+      - name: Configure Flutter (windowing on, ohos off)
+        shell: bash
+        run: |
+          flutter config --enable-windowing
+          # CI 没有鸿蒙 SDK；项目含 ohos/ 平台目录时 pub get 会强制要求
+          # HOS_SDK_HOME 并直接失败，桌面与 Android 发版不需要该特性。
+          flutter config --no-enable-ohos
 
       - name: Verify Flutter SDK version
         shell: bash
