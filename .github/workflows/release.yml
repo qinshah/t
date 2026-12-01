@@ -21,10 +21,12 @@ permissions:
   contents: write # gh release create 需要写权限
 
 env:
-  # 官方 stable 自 3.50 起自带 desktop windowing（`_window.dart` 与
-  # `flutter config --enable-windowing`），不再需要 oh fork；fork 只在
-  # 打鸿蒙包时使用。
+  # Android 用官方 stable；桌面端多窗口目前只有鸿蒙 oh fork 的 3.50 能正常启用，
+  # 因此 Windows/macOS 仍从 gitcode 克隆该分支编译（fork 的 Android AOT 会崩，
+  # 见下方 Android job 注释）。
   FLUTTER_VERSION: "3.50.1"
+  FLUTTER_REPO: "https://gitcode.com/CPF-Flutter/flutter_flutter.git"
+  FLUTTER_REF: "oh-3.50.0-preview"
   # pubspec.lock 由国内镜像生成；固定同一镜像，避免 hosted URL 不一致触发重新解析。
   PUB_HOSTED_URL: "https://pub.flutter-io.cn"
 
@@ -146,15 +148,21 @@ jobs:
         shell: bash
         run: git config --global core.longpaths true
 
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Enable windowing feature
+      - name: Install Flutter (oh fork, windowing)
         shell: bash
-        run: flutter config --enable-windowing
+        run: |
+          # 桌面端多窗口依赖 fork 的 windowing；--depth 1 会丢 tag，
+          # 版本解析成 0.0.0-unknown，pub 校验 flutter 约束会失败。
+          git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Configure Flutter (windowing on, ohos off)
+        shell: bash
+        run: |
+          flutter config --enable-windowing
+          # CI 没有鸿蒙 SDK；项目含 ohos/ 目录时 pub get 会强制要求
+          # HOS_SDK_HOME 并直接失败。
+          flutter config --no-enable-ohos
 
       - name: Show Flutter and Dart versions
         run: flutter --version
@@ -181,15 +189,21 @@ jobs:
           ref: ${{ needs.prepare.outputs.ref }}
           submodules: recursive
 
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Enable windowing feature
+      - name: Install Flutter (oh fork, windowing)
         shell: bash
-        run: flutter config --enable-windowing
+        run: |
+          # 桌面端多窗口依赖 fork 的 windowing；--depth 1 会丢 tag，
+          # 版本解析成 0.0.0-unknown，pub 校验 flutter 约束会失败。
+          git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Configure Flutter (windowing on, ohos off)
+        shell: bash
+        run: |
+          flutter config --enable-windowing
+          # CI 没有鸿蒙 SDK；项目含 ohos/ 目录时 pub get 会强制要求
+          # HOS_SDK_HOME 并直接失败。
+          flutter config --no-enable-ohos
 
       - name: Show Flutter and Dart versions
         run: flutter --version

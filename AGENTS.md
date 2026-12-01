@@ -49,13 +49,12 @@
 版本固定在 `.github/workflows/release.yml`，升级本地 SDK 时要同步该文件，并
 保证满足 `pubspec.yaml` 的 `environment.sdk`（当前 `^3.13.5`）。
 
-**多窗口依赖 windowing**：只有 oh fork / Flutter master 提供
-`package:flutter/src/widgets/_window.dart`，stable 通道没有，用 stable 会直接
-编译失败（Android / Windows / macOS 都受影响）。新环境跑
-`flutter config --enable-windowing`（写入 `~/.config/flutter/settings`），
-否则 `supportsMultipleWindows` 为 false，应用按单窗口运行；`flutter build` 没有
-对应的命令行开关，只能靠 config。CI 固定克隆 `oh-3.50.0-preview` 分支并在构建前
-开启该 config。
+**多窗口依赖 windowing**：官方 3.50 起有
+`package:flutter/src/widgets/_window.dart`，但桌面端多窗口实际启用目前依赖
+oh fork 的 `oh-3.50.0-preview` 分支（CI 的 Windows/macOS 用它，Android 用
+官方 3.50.1）。新环境跑 `flutter config --enable-windowing`（写入
+`~/.config/flutter/settings`），否则 `supportsMultipleWindows` 为 false，
+应用按单窗口运行；`flutter build` 没有对应的命令行开关，只能靠 config。
 
 ### 环境激活
 
@@ -150,7 +149,7 @@ dart pub create -t package [package_name]
    ```bash
    flutter config --enable-windowing
    ```
-   stable 通道不支持，必须用 oh fork / master，见上文 SDK 说明。
+   stable 通道没有桌面端可用的 windowing，请用 oh fork 的 `oh-3.50`，见上文 SDK 说明。
 
 4. **构建应用：**
    ```bash

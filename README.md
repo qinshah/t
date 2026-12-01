@@ -62,8 +62,10 @@ flutter build macos      # 生产构建
   当前平台的安装包，没有匹配资产时打开 Release 页面。
 - 发版：修改 `pubspec.yaml` 的 `version` → 提交 → 打 `vX.Y.Z` tag → 推送。
   [release.yml](.github/workflows/release.yml) 会构建 Android APK、Windows
-  zip、macOS zip 并创建草稿 Release。CI 使用带 windowing 的 oh fork SDK，
-  构建前执行 `flutter config --enable-windowing`；换 SDK 分支时要本地先验证
+  zip、macOS zip 并创建草稿 Release。Windows/macOS 用 oh fork 3.50 编译
+  （官方 3.50 虽有 windowing API，但桌面端多窗口目前只有 fork 能正常启用），
+  构建前执行 `flutter config --enable-windowing`；Android 用官方 3.50.1
+  （fork 的 Android AOT 会崩）。换 SDK 分支时要本地先验证
   `flutter build macos --release`。Android 使用
   `--split-per-abi --target-platform android-arm64,android-x64`，只产出
   `arm64-v8a` 与 `x86_64` 两个安装包，应用按设备 ABI 选择下载。
@@ -92,11 +94,12 @@ path 依赖会与它冲突；因此根 `pubspec.yaml` 用 `dependency_overrides`
 
 ## 平台配置说明
 
-- **多主窗口依赖 Flutter windowing**：需要带 windowing 的 SDK（`oh-3.50` fork 或
-  Flutter master），stable 通道没有 `package:flutter/src/widgets/_window.dart`，
-  会直接编译失败。新环境必须执行一次 `flutter config --enable-windowing`，否则
-  应用按单窗口运行（「新建窗口」与「移动到…→新窗口」不出现）。CI 已固定使用
-  同一 fork，见 [release.yml](.github/workflows/release.yml)。
+- **多主窗口依赖 Flutter windowing**：官方 3.50 起有
+  `package:flutter/src/widgets/_window.dart`，但桌面端多窗口实际启用目前依赖
+  oh fork 的 `oh-3.50.0-preview` 分支（CI 的 Windows/macOS 用它）。新环境必须
+  执行一次 `flutter config --enable-windowing`，否则应用按单窗口运行
+  （「新建窗口」与「移动到…→新窗口」不出现）。Windows/Linux runner 已改为
+  只启动共享引擎、不建默认窗口，否则会多出一个空白窗口、关掉它直接退出应用。
 - **macOS 沙箱已关闭**（`macos/Runner/*.entitlements`）：开启 App Sandbox 时
   `forkpty` 出来的 Shell 会立刻退出（exit 255、无输出），终端不可用。
 - **Android release 清单声明了 `INTERNET`**：检查更新需要访问 GitHub API。
