@@ -15,6 +15,9 @@ import 'features/update/widgets/update_prompt.dart';
 /// 根 Navigator，供没有 [BuildContext] 的入口（如 macOS 应用菜单）打开对话框。
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// 启动自动检查更新全进程只触发一次；后续新建窗口的 TerminalApp 不再重复检查。
+bool _startupUpdateChecked = false;
+
 /// 应用根组件。
 ///
 /// 终端区域由 ghostty_dart_flutter 自绘，其余界面使用 Material 组件。
@@ -24,6 +27,7 @@ class TerminalApp extends StatefulWidget {
     this.tabs,
     this.createInitialTab = true,
     this.navigatorKey,
+    this.initialWorkingDirectory,
   });
 
   /// 多窗口时由窗口协调层提供；单窗口时由本组件创建。
@@ -33,6 +37,9 @@ class TerminalApp extends StatefulWidget {
   final bool createInitialTab;
 
   final GlobalKey<NavigatorState>? navigatorKey;
+
+  /// 冷启动右键菜单带入的目录，作为首个终端的起始目录。
+  final String? initialWorkingDirectory;
 
   @override
   State<TerminalApp> createState() => _TerminalAppState();
@@ -54,6 +61,7 @@ class _TerminalAppState extends State<TerminalApp> {
         widget.tabs ??
         TerminalTabsProvider(
           theme: _settings.terminalThemeFor(_resolvedBrightness()),
+          initialWorkingDirectory: widget.initialWorkingDirectory,
           // 关闭最后一个终端后，按偏好决定是否退出应用。
           onLastTabClosed: () {
             if (_settings.quitWhenLastClosed) {
@@ -76,9 +84,12 @@ class _TerminalAppState extends State<TerminalApp> {
     }
 
     // 启动时静默检查一次更新；失败不打扰用户，只有发现新版本才弹窗。
+    // 多窗口下每个窗口都会构建 TerminalApp，因此用进程级标记保证只检查一次。
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_startupUpdateChecked) return;
       final navigator = _navigatorKey.currentState;
       if (navigator != null && widget.createInitialTab) {
+        _startupUpdateChecked = true;
         unawaited(checkForUpdates(navigator: navigator));
       }
     });

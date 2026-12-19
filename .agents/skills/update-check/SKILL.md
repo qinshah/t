@@ -24,8 +24,9 @@ description: t 项目（Flutter）的应用内检查更新功能：启动时静�
 - 远端版本：`https://api.github.com/repos/qinshah/t/releases/latest` 的 `tag_name`（如 `v0.2.0`）。
 - 比较：去掉 `v` 前缀后逐段数字比较，缺失段按 0（`1.0` == `1.0.0`）。
 - 启动检查：`TerminalApp.initState` 的 post-frame 回调调用
-  `checkForUpdates(navigator: rootNavigatorKey.currentState)`；失败静默，只有
-  发现新版本才弹窗。
+  `checkForUpdates(navigator: rootNavigatorKey.currentState)`；全进程只触发
+  一次（进程级标记），新建窗口的 `TerminalApp` 不再重复检查。失败静默，
+  只有发现新版本才弹窗。
 - 手动检查：设置对话框底部「检查更新」，`manual: true`，对"已是最新 / 失败"
   弹出结果提示。
 - 下载：按当前平台在 Release assets 里找第一个匹配项，用

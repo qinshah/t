@@ -33,7 +33,10 @@ final class TerminalWindowTarget {
 
 /// 应用级窗口与标签协调器。
 class TerminalWindows extends StatefulWidget {
-  const TerminalWindows({super.key});
+  const TerminalWindows({super.key, this.initialWorkingDirectory});
+
+  /// 冷启动右键菜单带入的目录，作为首个窗口首个终端的起始目录。
+  final String? initialWorkingDirectory;
 
   static NavigatorState? appMenuNavigator() {
     final navigator = _TerminalWindowsState
@@ -58,7 +61,10 @@ class _TerminalWindowsState extends State<TerminalWindows> {
   void initState() {
     super.initState();
     instance = this;
-    manager = TerminalWindowManager(context.read<SettingsProvider>());
+    manager = TerminalWindowManager(
+      context.read<SettingsProvider>(),
+      initialWorkingDirectory: widget.initialWorkingDirectory,
+    );
     unawaited(
       bindOsContextMenuHandler(
         (workingDirectory) => manager.openTab(
@@ -144,8 +150,8 @@ class TerminalWindowState {
 
 /// 管理所有平级主窗口，统一处理迁移、关窗与进程退出。
 class TerminalWindowManager extends ChangeNotifier {
-  TerminalWindowManager(this.settings) {
-    initial = _createWindow();
+  TerminalWindowManager(this.settings, {String? initialWorkingDirectory}) {
+    initial = _createWindow(initialWorkingDirectory: initialWorkingDirectory);
   }
 
   final SettingsProvider settings;

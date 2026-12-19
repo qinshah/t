@@ -27,11 +27,12 @@ Future<void> main(List<String> args) async {
   await store.load();
   Setting.store = store;
 
-  // 系统文件管理器右键菜单：按偏好同步菜单项，并接住冷启动点击参数。
-  await setupOsContextMenu(
-    args,
-    enabled: Setting.openFromContextMenu.get(),
-  );
+  // 冷启动带右键菜单动作时，先取出目标目录作为首个终端的起始目录，
+  // 避免首窗口先建默认终端、再追加一个目标目录的终端。
+  final initialWorkingDirectory = await consumeColdStartDirectory(args);
+
+  // 系统文件管理器右键菜单：按偏好同步菜单项。
+  await setupOsContextMenu(enabled: Setting.openFromContextMenu.get());
 
   // macOS 菜单（About / Settings…）走同一个 channel，窗口建好后即可响应。
   bindAppMenuChannel();
@@ -39,8 +40,8 @@ Future<void> main(List<String> args) async {
   final root = ChangeNotifierProvider<SettingsProvider>.value(
     value: SettingsProvider(),
     child: supportsMultipleWindows
-        ? const TerminalWindows()
-        : const TerminalApp(),
+        ? TerminalWindows(initialWorkingDirectory: initialWorkingDirectory)
+        : TerminalApp(initialWorkingDirectory: initialWorkingDirectory),
   );
   // 官方多窗口 API 要求 runWidget；单窗口平台保持原 runApp 入口。
   if (supportsMultipleWindows) {
