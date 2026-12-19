@@ -87,6 +87,7 @@ flutter build macos      # 生产构建
 | `device_info_plus` | pub.dev `^13.3.0` | 读取 Android ABI，选择对应 APK |
 | `url_launcher` | pub.dev `^6.3.3` | 用系统浏览器打开下载链接 |
 | `flutter_context_menu` | pub.dev `^0.4.2` | tab 右键/长按菜单（「移动到…」二级菜单） |
+| `os_context_menu` | `third/os_context_menu` 子模块 | 系统文件管理器右键菜单（Windows / macOS / Linux） |
 
 `ghostty_dart_flutter` 的 pubspec 把 `ghostty_dart` 声明为托管依赖，直接再加
 path 依赖会与它冲突；因此根 `pubspec.yaml` 用 `dependency_overrides` 把
@@ -162,6 +163,7 @@ lib/
             ├── terminal_panel.dart       # VtTerminalView 封装 + 光标配置
             └── terminal_sidebar.dart     # 标签列表与新建/关闭
 third/ghostty_dart/                   # git 子模块（终端引擎与 widget）
+third/os_context_menu/                # git 子模块（系统右键菜单插件）
 ```
 
 ## 按键与粘贴

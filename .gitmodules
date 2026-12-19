@@ -5,3 +5,6 @@
 	path = third/flutter_pty_new
 	url = https://github.com/qinshah/flutter_pty_new.git
 	branch = ohos
+[submodule "third/os_context_menu"]
+	path = third/os_context_menu
+	url = https://github.com/qinshah/os_context_menu.git

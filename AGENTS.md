@@ -257,7 +257,8 @@ dart pub create -t package [package_name]
   `url_launcher ^6.3.3` + `url_launcher_ohos`（系统浏览器打开下载链接，
   鸿蒙实现取同一仓库的 `br_url_launcher-v6.3.2_ohos_dev` 分支）、
   `flutter_context_menu ^0.4.2`（tab 右键/长按菜单与「移动到…」二级菜单）、
-  `device_info_plus ^13.3.0`（读取 Android ABI，选择对应 APK）
+  `device_info_plus ^13.3.0`（读取 Android ABI，选择对应 APK）、
+  `os_context_menu`（`third/os_context_menu` 子模块，系统右键菜单插件）
 - **范围：** 应用只提供终端功能，不内置 MCP 服务、driver 入口或调试脚本
 
 ### 响应式布局
