@@ -11,9 +11,10 @@ import '../services/terminal_session.dart';
 /// 创建终端会话的工厂。
 ///
 /// 默认实现是本地 PTY；测试通过构造函数注入假会话。
-/// 参数是创建时的终端配色。
+/// 参数是创建时的终端配色与起始工作目录；目录为 `null` 时用 Shell 默认目录。
 typedef TerminalSessionFactory = Future<ITerminalSession> Function(
   VtTerminalTheme theme,
+  String? workingDirectory,
 );
 
 /// 全进程分配标签 id，避免不同窗口生成相同的 id。
@@ -32,18 +33,28 @@ class TerminalTabsProvider extends ChangeNotifier {
   ///
   /// [createSession] 仅供测试注入假会话；生产不传即为本地 PTY。
   /// [theme] 是新会话启动时使用的终端配色。
+  /// [initialWorkingDirectory] 只作用于首个标签（如右键菜单冷启动打开目录）。
   TerminalTabsProvider({
     TerminalSessionFactory? createSession,
     VtTerminalTheme theme = VtTerminalTheme.defaultTheme,
     this.onLastTabClosed,
+    String? initialWorkingDirectory,
   }) : _createSession =
            createSession ??
-           ((theme) async => LocalPtySession.create(theme: theme)),
-       _terminalTheme = theme;
+           ((theme, workingDirectory) async => LocalPtySession.create(
+             theme: theme,
+             workingDirectory: workingDirectory,
+           )),
+       _terminalTheme = theme {
+    _initialWorkingDirectory = initialWorkingDirectory;
+  }
 
   final TerminalSessionFactory _createSession;
   final List<TerminalTab> _tabs = <TerminalTab>[];
   VtTerminalTheme _terminalTheme;
+
+  /// 首个标签的初始工作目录；只消费一次。
+  String? _initialWorkingDirectory;
 
   /// 最后一个标签被关闭后的回调；用于按偏好自动退出应用。
   VoidCallback? onLastTabClosed;
@@ -81,14 +92,18 @@ class TerminalTabsProvider extends ChangeNotifier {
   /// 创建一个本地终端标签，并把它切换为激活标签。
   ///
   /// 先建会话再插标签，保证「标签出现时终端已可用」。
-  Future<void> createTab() async {
+  /// [workingDirectory] 是新终端的起始目录；未传时回退到构造时的
+  /// `initialWorkingDirectory`（只对首个标签生效）。
+  Future<void> createTab({String? workingDirectory}) async {
     if (_creating || _disposed) return;
+    final requestedDirectory = workingDirectory ?? _initialWorkingDirectory;
+    _initialWorkingDirectory = null;
     _creating = true;
     _lastError = null;
     notifyListeners();
 
     try {
-      final session = await _createSession(_terminalTheme);
+      final session = await _createSession(_terminalTheme, requestedDirectory);
       if (_disposed) {
         unawaited(session.dispose());
         return;

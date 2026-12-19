@@ -30,18 +30,22 @@ class LocalPtySession implements ITerminalSession {
   ///
   /// [shell] 仅用于测试注入；生产按平台自动推导。
   /// [theme] 是启动时的终端配色，之后可通过 [applyTheme] 覆盖。
+  /// [workingDirectory] 是 Shell 的起始目录；`null` 表示沿用 [ShellSpec]
+  /// 的缺省目录（通常是用户主目录）。
   /// [connectRoot] 仅用于测试注入 root 通道；生产按平台自行探测。
   static Future<LocalPtySession> create({
     ShellSpec? shell,
     VtTerminalTheme theme = VtTerminalTheme.defaultTheme,
+    String? workingDirectory,
     Future<TerminalBackend?> Function()? connectRoot,
   }) async {
     final spec =
-        shell ??
-        resolveShellSpec(
-          operatingSystem: Platform.operatingSystem,
-          environment: Platform.environment,
-        );
+        (shell ??
+                resolveShellSpec(
+                  operatingSystem: Platform.operatingSystem,
+                  environment: Platform.environment,
+                ))
+            .copyWith(workingDirectory: workingDirectory);
     // root 通道必须在返回会话前确定，否则标签已经建好却要等首帧才知道
     // 用的是哪个身份。探测失败一律回退当前用户，不影响启动。
     final root = await _tryConnectRoot(connectRoot);
@@ -154,6 +158,13 @@ class LocalPtySession implements ITerminalSession {
   /// 让库自身的相对路径命中；Shell 的起始目录因此必须显式指定。
   TerminalBackend _createPty(int cols, int rows) {
     final workingDirectory = shell.workingDirectory;
+    if (Platform.operatingSystem == 'ohos') {
+      // 鸿蒙的 flutter_pty_new 没有可用的 chdir spawn action，插件遇到
+      // workingDirectory 会用 `sh -c "cd '<dir>' && exec '<shell>'"` 包一层，
+      // 在 PC 模拟器的应用沙箱里二次 exec 会被拒绝。改为临时切换父进程工作
+      // 目录后直接 spawn，让子进程继承该目录。
+      return _spawnInheritingDirectory(cols, rows, workingDirectory);
+    }
     if (!Platform.isMacOS) {
       return _spawn(cols, rows, workingDirectory);
     }
@@ -165,6 +176,30 @@ class LocalPtySession implements ITerminalSession {
     Directory.current = frameworks;
     try {
       return _spawn(cols, rows, workingDirectory ?? original.path);
+    } finally {
+      Directory.current = original;
+    }
+  }
+
+  /// 临时切换进程工作目录后直接 spawn，子进程继承该目录。
+  ///
+  /// `Pty.start` 在父进程里同步完成 spawn，期间没有其他 Dart 代码执行，
+  /// 因此切换 `Directory.current` 不会影响别处解析相对路径。
+  TerminalBackend _spawnInheritingDirectory(
+    int cols,
+    int rows,
+    String? workingDirectory,
+  ) {
+    if (workingDirectory == null) return _spawn(cols, rows, null);
+    final original = Directory.current;
+    try {
+      Directory.current = workingDirectory;
+    } on FileSystemException {
+      // 目录在启动瞬间被删除等异常情况：退回继承进程当前目录。
+      return _spawn(cols, rows, null);
+    }
+    try {
+      return _spawn(cols, rows, null);
     } finally {
       Directory.current = original;
     }
