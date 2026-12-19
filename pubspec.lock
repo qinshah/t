@@ -354,7 +354,7 @@ packages:
       path: "packages/path_provider/path_provider"
       ref: "br_path_provider-v2.1.4_ohos_dev"
       resolved-ref: bbd0890b40703da9b2a7e7ff980125dd449ee272
-      url: "https://gitcode.com/CPF-Flutter/flutter_packages.git"
+      url: "https://gitcode.com/CPF-Flutter/flutter_packages"
     source: git
     version: "2.1.4"
   path_provider_android:

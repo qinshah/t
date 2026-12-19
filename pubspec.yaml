@@ -25,7 +25,7 @@ dependencies:
   # MissingPluginException，导致设置无法落盘。
   path_provider:
     git:
-      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      url: https://gitcode.com/CPF-Flutter/flutter_packages
       path: packages/path_provider/path_provider
       ref: br_path_provider-v2.1.4_ohos_dev
   permission_handler: ^13.0.2
