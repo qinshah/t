@@ -12,6 +12,7 @@ import 'package:flutter/src/widgets/_window.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
+import 'context_menu_integration.dart';
 import 'features/settings/providers/settings_provider.dart';
 import 'features/terminal/providers/terminal_tabs_provider.dart';
 
@@ -58,6 +59,13 @@ class _TerminalWindowsState extends State<TerminalWindows> {
     super.initState();
     instance = this;
     manager = TerminalWindowManager(context.read<SettingsProvider>());
+    unawaited(
+      bindOsContextMenuHandler(
+        (workingDirectory) => manager.openTab(
+          workingDirectory: workingDirectory,
+        ),
+      ),
+    );
   }
 
   @override
@@ -114,10 +122,12 @@ class TerminalWindowState {
     this.manager,
     this.controller, {
     this.initialTab = false,
+    String? initialWorkingDirectory,
   }) : tabs = TerminalTabsProvider(
          theme: manager.settings.terminalThemeFor(
            WidgetsBinding.instance.platformDispatcher.platformBrightness,
          ),
+         initialWorkingDirectory: initialWorkingDirectory,
        ) {
     tabs.onLastTabClosed = () => manager._onLastTabClosed(this);
   }
@@ -155,16 +165,36 @@ class TerminalWindowManager extends ChangeNotifier {
   /// 只用于用户主动「新建窗口」的入口；「移动到…→新窗口」直接调
   /// [_createWindow]（`withInitialTab` 保持 false），否则目标窗口会多出一个
   /// 空终端。
-  void createWindow() {
+  void createWindow({String? workingDirectory}) {
     if (_exiting) return;
-    _createWindow(withInitialTab: true);
+    _createWindow(
+      withInitialTab: true,
+      initialWorkingDirectory: workingDirectory,
+    );
+  }
+
+  /// 在既有窗口里开一个终端标签；没有存活窗口时新建一个带终端的窗口。
+  Future<void> openTab({String? workingDirectory}) async {
+    if (_exiting) return;
+    final existing = _windows.where((window) => !window.closing).lastOrNull;
+    if (existing == null) {
+      _createWindow(
+        withInitialTab: true,
+        initialWorkingDirectory: workingDirectory,
+      );
+      return;
+    }
+    await existing.tabs.createTab(workingDirectory: workingDirectory);
   }
 
   /// 创建窗口。
   ///
   /// [withInitialTab] 为 true 时该窗口首帧自动建 1 个终端；首个窗口恒为 true，
-  /// 其余窗口由调用来源决定。
-  TerminalWindowState _createWindow({bool withInitialTab = false}) {
+  /// 其余窗口由调用来源决定。[initialWorkingDirectory] 只作用于该窗口首个终端。
+  TerminalWindowState _createWindow({
+    bool withInitialTab = false,
+    String? initialWorkingDirectory,
+  }) {
     late final TerminalWindowState window;
     final controller = WindowController(
       size: const Size(800, 600),
@@ -179,6 +209,7 @@ class TerminalWindowManager extends ChangeNotifier {
       this,
       controller,
       initialTab: _windows.isEmpty || withInitialTab,
+      initialWorkingDirectory: initialWorkingDirectory,
     );
     window.entry = WindowEntry(
       controller: controller,

@@ -23,7 +23,8 @@ enum SettingEnum {
   themeMode('深色模式', category: SettingCategory.appearance),
   terminalThemeMode('终端深色模式', category: SettingCategory.terminal),
   terminalFontSize('终端字号', category: SettingCategory.terminal),
-  quitWhenLastClosed('自动退出', category: SettingCategory.terminal);
+  quitWhenLastClosed('自动退出', category: SettingCategory.terminal),
+  openFromContextMenu('系统右键菜单', category: SettingCategory.terminal);
 
   final String title;
   final SettingCategory category;
@@ -107,6 +108,12 @@ class Setting<Value, Data> {
   /// 关闭最后一个终端后是否退出应用。
   static final quitWhenLastClosed = Setting<bool, bool>._(
     SettingEnum.quitWhenLastClosed,
+    defValue: true,
+  );
+
+  /// 是否在系统文件管理器右键菜单里显示“在此处打开 t”。
+  static final openFromContextMenu = Setting<bool, bool>._(
+    SettingEnum.openFromContextMenu,
     defValue: true,
   );
 }

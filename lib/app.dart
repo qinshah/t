@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:panes/panes.dart';
 import 'package:provider/provider.dart';
 
+import 'context_menu_integration.dart';
 import 'features/settings/providers/settings_provider.dart';
 import 'features/terminal/providers/terminal_tabs_provider.dart';
 import 'features/terminal/screens/terminal_screen.dart';
@@ -62,6 +63,17 @@ class _TerminalAppState extends State<TerminalApp> {
             }
           },
         );
+
+    // 单窗口构建没有窗口管理器：界面就绪后把系统右键菜单事件接到本组件标签。
+    if (_ownsTabs) {
+      unawaited(
+        bindOsContextMenuHandler(
+          (workingDirectory) => _tabs.createTab(
+            workingDirectory: workingDirectory,
+          ),
+        ),
+      );
+    }
 
     // 启动时静默检查一次更新；失败不打扰用户，只有发现新版本才弹窗。
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -17,6 +17,8 @@ dependencies:
   ghostty_dart_flutter:
     path: third/ghostty_dart/packages/ghostty_dart_flutter
   http: ^1.6.0
+  os_context_menu:
+    path: third/os_context_menu
   package_info_plus: ^10.2.2
   panes: ^1.6.0
   # 鸿蒙适配 fork：官方 path_provider 没有 ohos 实现，读取偏好会抛

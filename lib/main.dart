@@ -10,12 +10,13 @@ import 'package:provider/provider.dart';
 
 import 'app.dart';
 import 'app_menu.dart';
+import 'context_menu_integration.dart';
 import 'features/settings/models/setting.dart';
 import 'features/settings/providers/settings_provider.dart';
 import 'features/settings/services/settings_store.dart';
 import 'terminal_windowing.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   _enterMacosFrameworkDirectory();
   // Kitty 图形协议的 PNG 解码是进程级钩子，启动时装一次即可。
@@ -25,6 +26,12 @@ Future<void> main() async {
   final store = SettingsStore();
   await store.load();
   Setting.store = store;
+
+  // 系统文件管理器右键菜单：按偏好同步菜单项，并接住冷启动点击参数。
+  await setupOsContextMenu(
+    args,
+    enabled: Setting.openFromContextMenu.get(),
+  );
 
   // macOS 菜单（About / Settings…）走同一个 channel，窗口建好后即可响应。
   bindAppMenuChannel();
