@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:ghostty_dart_flutter/ghostty_dart_flutter.dart'
     show VtTerminalTheme;
 
+import '../../../context_menu_integration.dart';
 import '../models/setting.dart';
 import '../models/solarized_themes.dart';
 
@@ -39,6 +40,9 @@ class SettingsProvider extends ChangeNotifier {
   /// 关闭最后一个终端后是否退出应用。
   bool get quitWhenLastClosed => Setting.quitWhenLastClosed.get();
 
+  /// 是否在系统右键菜单显示“在此处打开 t”。
+  bool get openFromContextMenu => Setting.openFromContextMenu.get();
+
   /// 界面模式是否仍为默认。
   bool get isThemeModeDefault => Setting.themeMode.isDefault;
 
@@ -51,6 +55,10 @@ class SettingsProvider extends ChangeNotifier {
 
   /// 自动退出是否仍为默认。
   bool get isQuitWhenLastClosedDefault => Setting.quitWhenLastClosed.isDefault;
+
+  /// 系统右键菜单开关是否仍为默认。
+  bool get isOpenFromContextMenuDefault =>
+      Setting.openFromContextMenu.isDefault;
 
   /// 按终端偏好与**应用主题**亮度决定终端用哪套色板。
   ///
@@ -84,6 +92,14 @@ class SettingsProvider extends ChangeNotifier {
   void setQuitWhenLastClosed(bool value) {
     if (value == quitWhenLastClosed) return;
     unawaited(Setting.quitWhenLastClosed.set(value));
+    notifyListeners();
+  }
+
+  /// 修改「在系统右键菜单中显示“在此处打开 t”」并同步系统菜单。
+  void setOpenFromContextMenu(bool value) {
+    if (value == openFromContextMenu) return;
+    unawaited(Setting.openFromContextMenu.set(value));
+    unawaited(syncOsContextMenu(value));
     notifyListeners();
   }
 
@@ -134,6 +150,12 @@ class SettingsProvider extends ChangeNotifier {
 
   /// 自动退出恢复默认。
   void resetQuitWhenLastClosed() => _reset(Setting.quitWhenLastClosed);
+
+  /// 系统右键菜单恢复默认（开启）并同步。
+  void resetOpenFromContextMenu() {
+    _reset(Setting.openFromContextMenu);
+    unawaited(syncOsContextMenu(true));
+  }
 
   void _reset(Setting<dynamic, dynamic> setting) {
     unawaited(setting.reset());

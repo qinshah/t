@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:os_context_menu/os_context_menu.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app_breakpoints.dart';
+import '../../../context_menu_integration.dart';
 import '../../about/widgets/about_dialog.dart';
 import '../../terminal/providers/terminal_tabs_provider.dart';
 import '../../terminal/services/image_demo.dart';
@@ -170,6 +173,18 @@ class _SettingsBody extends StatelessWidget {
                         onChanged: settings.setQuitWhenLastClosed,
                       ),
                     ),
+                    _PreferenceTile(
+                      title: '系统右键菜单',
+                      subtitle: openFromContextMenuDescription,
+                      modified: !settings.isOpenFromContextMenuDefault,
+                      onReset: settings.resetOpenFromContextMenu,
+                      control: Switch(
+                        value: settings.openFromContextMenu,
+                        onChanged: settings.setOpenFromContextMenu,
+                      ),
+                    ),
+                    if (Platform.isMacOS && settings.openFromContextMenu)
+                      const _ContextMenuExtensionPanel(),
                     const Divider(height: 1, indent: 20, endIndent: 20),
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -205,6 +220,107 @@ class _SettingsBody extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// macOS：右键菜单开关打开时，展示 Finder 扩展权限状态与刷新/跳转按钮。
+class _ContextMenuExtensionPanel extends StatefulWidget {
+  const _ContextMenuExtensionPanel();
+
+  @override
+  State<_ContextMenuExtensionPanel> createState() =>
+      _ContextMenuExtensionPanelState();
+}
+
+class _ContextMenuExtensionPanelState extends State<_ContextMenuExtensionPanel>
+    with WidgetsBindingObserver {
+  bool? _enabled;
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 用户从系统设置返回后自动刷新一次权限状态。
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refresh());
+    }
+  }
+
+  Future<void> _refresh() async {
+    if (!mounted) return;
+    setState(() => _checking = true);
+    bool? enabled;
+    try {
+      enabled = await OsContextMenu.isExtensionEnabled();
+    } catch (error) {
+      debugPrint('OsContextMenu: 读取 Finder 扩展状态失败: $error');
+    }
+    if (!mounted) return;
+    setState(() {
+      _enabled = enabled;
+      _checking = false;
+    });
+  }
+
+  Future<void> _openSettings() async {
+    try {
+      await OsContextMenu.openExtensionSettings();
+    } catch (error) {
+      debugPrint('OsContextMenu: 打开扩展设置失败: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final status = _checking
+        ? '正在检查权限…'
+        : switch (_enabled) {
+            true => 'Finder 扩展已启用',
+            false => 'Finder 扩展未启用，请点击“前往设置”开启',
+            _ => '无法读取 Finder 扩展状态',
+          };
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            status,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              OutlinedButton(
+                onPressed: _checking ? null : () => unawaited(_refresh()),
+                child: const Text('刷新权限'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () => unawaited(_openSettings()),
+                child: const Text('前往设置'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
