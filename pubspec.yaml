@@ -1,7 +1,7 @@
 name: t
 description: "A Flutter multi-tab terminal built on libghostty-vt."
 publish_to: 'none'
-version: 0.2.5+5
+version: 0.3.0+6
 
 environment:
   sdk: ^3.13.5
