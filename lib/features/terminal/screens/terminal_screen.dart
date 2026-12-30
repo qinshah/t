@@ -186,7 +186,11 @@ class _TerminalScreenState extends State<TerminalScreen> {
                           context: context,
                           side: VeltrixSide.left,
                           size: _sidebarInitialWidth,
-                          builder: (_) => _buildSidebar(inDrawer: true),
+                          builder: (_) => ListenableBuilder(
+                            listenable: _provider,
+                            builder: (context, _) =>
+                                _buildSidebar(inDrawer: true),
+                          ),
                         ),
                       ),
                     ),

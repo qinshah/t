@@ -115,21 +115,30 @@ class TerminalSidebar extends StatelessWidget {
                         ),
                       ),
                     )
-                  : ListView.builder(
+                  : Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                      itemCount: tabs.length,
-                      itemBuilder: (context, index) {
-                        final tab = tabs[index];
-                        return _TabTile(
-                          tab: tab,
-                          selected: tab.id == provider.activeTab?.id,
-                          onTap: () {
-                            onTabSelected(tab.id);
-                            _closeDrawerIfNeeded(context);
-                          },
-                          onClose: () => provider.closeTab(tab.id),
-                        );
-                      },
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Sortable<TerminalTab>(
+                          items: tabs,
+                          itemId: (tab) => tab.id,
+                          itemLabel: (tab) => tab.title,
+                          maxHeight: constraints.hasBoundedHeight
+                              ? constraints.maxHeight
+                              : null,
+                          spacing: 0,
+                          onReorder: provider.reorderTabs,
+                          itemBuilder: (context, tab, index) => _TabTile(
+                            key: ValueKey(tab.id),
+                            tab: tab,
+                            selected: tab.id == provider.activeTab?.id,
+                            onTap: () {
+                              onTabSelected(tab.id);
+                              _closeDrawerIfNeeded(context);
+                            },
+                            onClose: () => provider.closeTab(tab.id),
+                          ),
+                        ),
+                      ),
                     ),
             ),
           ],
@@ -171,6 +180,7 @@ class _SidebarIconButton extends StatelessWidget {
 
 class _TabTile extends StatelessWidget {
   const _TabTile({
+    super.key,
     required this.tab,
     required this.selected,
     required this.onTap,

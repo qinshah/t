@@ -126,6 +126,31 @@ class TerminalTabsProvider extends ChangeNotifier {
     _focusActiveAfterFrame();
   }
 
+  /// 按 [ordered] 重排标签；必须恰好是当前全部标签的一个排列。
+  void reorderTabs(List<TerminalTab> ordered) {
+    if (_disposed || ordered.length != _tabs.length) return;
+    final remaining = {for (final tab in _tabs) tab.id: tab};
+    final next = <TerminalTab>[];
+    for (final tab in ordered) {
+      final current = remaining.remove(tab.id);
+      if (current == null) return;
+      next.add(current);
+    }
+    if (remaining.isNotEmpty) return;
+    var changed = false;
+    for (var i = 0; i < next.length; i++) {
+      if (next[i].id != _tabs[i].id) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return;
+    _tabs
+      ..clear()
+      ..addAll(next);
+    notifyListeners();
+  }
+
   /// 切换激活标签。
   void selectTab(String id) {
     if (_disposed || _activeId == id) return;
