@@ -1,12 +1,13 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:t/features/settings/models/setting.dart';
 import 'package:t/features/settings/providers/settings_provider.dart';
 import 'package:t/features/settings/services/settings_store.dart';
 import 'package:t/features/settings/widgets/settings_dialog.dart';
+import 'package:veltrix_ui/veltrix_ui.dart';
 
 void main() {
   late SettingsProvider settings;
@@ -23,14 +24,13 @@ void main() {
   Widget host() {
     return ChangeNotifierProvider<SettingsProvider>.value(
       value: settings,
-      child: MaterialApp(
+      child: VeltrixApp(
+        theme: VeltrixThemeData.light(),
         home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () => showSettingsDialog<void>(context),
-                child: const Text('打开设置'),
-              ),
+          builder: (context) => Center(
+            child: Button(
+              onPressed: () => showSettingsDialog<void>(context),
+              child: const Text('打开设置'),
             ),
           ),
         ),
@@ -43,6 +43,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  final dialogPanel = find.byKey(const ValueKey('settings-dialog'));
+  final resetButton = find.byWidgetPredicate(
+    (widget) => widget is Tooltip && widget.message == '恢复默认',
+  );
+
   testWidgets('宽屏使用不占满的对话框，并展示配置项与入口', (tester) async {
     await tester.pumpWidget(host());
     await openDialog(tester);
@@ -52,11 +57,13 @@ void main() {
     expect(find.text('终端字号'), findsOneWidget);
     expect(find.text('自动退出'), findsOneWidget);
     expect(find.text('终端配色'), findsNothing);
-    expect(find.byType(Dialog), findsOneWidget);
-    // 宽屏对话框有最大尺寸约束，不是零内边距。
-    expect(tester.widget<Dialog>(find.byType(Dialog)).insetPadding, isNull);
+    expect(dialogPanel, findsOneWidget);
+    final size = tester.getSize(dialogPanel);
+    // 宽屏对话框限制最大尺寸，不是铺满窗口。
+    expect(size.width, lessThanOrEqualTo(520));
+    expect(size.height, lessThanOrEqualTo(560));
     // 默认值下没有恢复按钮。
-    expect(find.byTooltip('恢复默认'), findsNothing);
+    expect(resetButton, findsNothing);
     expect(find.text('自动'), findsNWidgets(2));
     expect(find.text('暗色'), findsNWidgets(2));
     expect(find.text('亮色'), findsNWidgets(2));
@@ -67,7 +74,7 @@ void main() {
     expect(find.text('关于 t'), findsOneWidget);
   });
 
-  testWidgets('窄屏去掉内边距铺满窗口', (tester) async {
+  testWidgets('窄屏铺满窗口', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -75,12 +82,7 @@ void main() {
     await tester.pumpWidget(host());
     await openDialog(tester);
 
-    final dialog = tester.widget<Dialog>(find.byType(Dialog));
-    expect(dialog.insetPadding, EdgeInsets.zero);
-    // 铺满窗口时必须是直角。
-    final shape = dialog.shape;
-    expect(shape, isA<RoundedRectangleBorder>());
-    expect((shape as RoundedRectangleBorder).borderRadius, BorderRadius.zero);
+    expect(tester.getSize(dialogPanel), const Size(400, 800));
     expect(find.text('深色模式'), findsOneWidget);
     expect(find.text('终端深色模式'), findsOneWidget);
   });
@@ -88,32 +90,24 @@ void main() {
   testWidgets('对话框打开后跨过断点会实时切换形态', (tester) async {
     await tester.pumpWidget(host());
     await openDialog(tester);
-    expect(tester.widget<Dialog>(find.byType(Dialog)).insetPadding, isNull);
+    final wideSize = tester.getSize(dialogPanel);
+    expect(wideSize.width, lessThanOrEqualTo(520));
+    expect(wideSize.height, lessThanOrEqualTo(560));
 
     // 不关闭对话框，直接把窗口缩到断点以下。
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpAndSettle();
-
-    expect(
-      tester.widget<Dialog>(find.byType(Dialog)).insetPadding,
-      EdgeInsets.zero,
-    );
-    final narrowShape = tester.widget<Dialog>(find.byType(Dialog)).shape;
-    expect(narrowShape, isA<RoundedRectangleBorder>());
-    expect(
-      (narrowShape as RoundedRectangleBorder).borderRadius,
-      BorderRadius.zero,
-    );
+    expect(tester.getSize(dialogPanel), const Size(400, 800));
     expect(find.text('终端深色模式'), findsOneWidget);
 
-    // 再拉宽，应该恢复成不占满、带默认圆角的对话框。
+    // 再拉宽，应该恢复成不占满的居中对话框。
     tester.view.physicalSize = const Size(1200, 800);
     await tester.pumpAndSettle();
-    final wideDialog = tester.widget<Dialog>(find.byType(Dialog));
-    expect(wideDialog.insetPadding, isNull);
-    expect(wideDialog.shape, isNull);
+    final restoredSize = tester.getSize(dialogPanel);
+    expect(restoredSize.width, lessThanOrEqualTo(520));
+    expect(restoredSize.height, lessThanOrEqualTo(560));
   });
 
   testWidgets('修改后出现恢复按钮，点击回到默认', (tester) async {
@@ -124,17 +118,17 @@ void main() {
     await tester.tap(find.text('暗色').first);
     await tester.pumpAndSettle();
     expect(settings.themeMode, ThemeMode.dark);
-    expect(find.byTooltip('恢复默认'), findsOneWidget);
+    expect(resetButton, findsOneWidget);
 
     settings.setTerminalThemeMode(ThemeMode.light);
     await tester.pump();
-    expect(find.byTooltip('恢复默认'), findsNWidgets(2));
+    expect(resetButton, findsNWidgets(2));
 
-    await tester.tap(find.byTooltip('恢复默认').first);
+    await tester.tap(resetButton.first);
     await tester.pumpAndSettle();
     expect(settings.themeMode, ThemeMode.system);
     expect(settings.terminalThemeMode, ThemeMode.light);
-    expect(find.byTooltip('恢复默认'), findsOneWidget);
+    expect(resetButton, findsOneWidget);
   });
 
   testWidgets('终端字号滑动条范围为 4–64，修改与恢复默认', (tester) async {
@@ -151,13 +145,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Slider>(find.byType(Slider)).value, 24);
     expect(find.text('24'), findsOneWidget);
-    expect(find.byTooltip('恢复默认'), findsOneWidget);
+    expect(resetButton, findsOneWidget);
 
-    await tester.tap(find.byTooltip('恢复默认'));
+    await tester.tap(resetButton);
     await tester.pumpAndSettle();
     expect(settings.terminalFontSize, defaultTerminalFontSize);
     expect(find.text('$defaultTerminalFontSize'), findsOneWidget);
-    expect(find.byTooltip('恢复默认'), findsNothing);
+    expect(resetButton, findsNothing);
 
     // 清掉延迟写入的定时器，避免测试结束时还有 pending timer。
     await settings.flushTerminalFontSize();
@@ -171,12 +165,26 @@ void main() {
     await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
     expect(settings.quitWhenLastClosed, isFalse);
-    expect(find.byTooltip('恢复默认'), findsOneWidget);
+    expect(resetButton, findsOneWidget);
 
-    await tester.tap(find.byTooltip('恢复默认'));
+    await tester.tap(resetButton);
     await tester.pumpAndSettle();
     expect(settings.quitWhenLastClosed, isTrue);
-    expect(find.byTooltip('恢复默认'), findsNothing);
+    expect(resetButton, findsNothing);
+  });
+
+  testWidgets('点击开关项整行也能切换', (tester) async {
+    await tester.pumpWidget(host());
+    await openDialog(tester);
+    expect(settings.quitWhenLastClosed, isTrue);
+
+    await tester.tap(find.text('自动退出'));
+    await tester.pumpAndSettle();
+    expect(settings.quitWhenLastClosed, isFalse);
+
+    await tester.tap(find.text('自动退出'));
+    await tester.pumpAndSettle();
+    expect(settings.quitWhenLastClosed, isTrue);
   });
 
   testWidgets('系统右键菜单开关默认开启，可关闭与恢复', (tester) async {
@@ -200,7 +208,7 @@ void main() {
       expect(find.text('刷新权限'), findsNothing);
     }
 
-    await tester.tap(find.byTooltip('恢复默认'));
+    await tester.tap(resetButton);
     await tester.pumpAndSettle();
     expect(settings.openFromContextMenu, isTrue);
   });

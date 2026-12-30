@@ -1,6 +1,5 @@
 import 'dart:ui' show Brightness;
 
-import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:t/features/settings/models/setting.dart';
 import 'package:t/features/settings/models/solarized_themes.dart';
