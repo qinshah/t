@@ -134,6 +134,17 @@ class _SettingsBody extends StatelessWidget {
                       ),
                     ),
                     _PreferenceTile(
+                      icon: VeltrixIcons.palette,
+                      title: '主题色',
+                      subtitle: '默认使用 veltrix_ui 自带色板；Solarized 与应用终端配色一致。',
+                      modified: !settings.isThemeColorDefault,
+                      onReset: settings.resetThemeColor,
+                      control: _themeColorControl(
+                        settings.themeColor,
+                        settings.setThemeColor,
+                      ),
+                    ),
+                    _PreferenceTile(
                       icon: VeltrixIcons.moon,
                       title: '终端深色模式',
                       subtitle: '自动时跟随应用主题深浅；也可单独固定为暗色或亮色。',
@@ -395,6 +406,25 @@ Widget _themeModeControl(ThemeMode value, ValueChanged<ThemeMode> onChanged) {
     size: ToggleSize.sm,
     allowEmpty: false,
     semanticLabel: '深色模式',
+  );
+}
+
+/// 主题色二选一控件。
+Widget _themeColorControl(ThemeColor value, ValueChanged<ThemeColor> onChanged) {
+  return ToggleButtons<ThemeColor>(
+    items: [
+      for (final color in ThemeColor.values)
+        ToggleButtonsItem<ThemeColor>(value: color, label: Text(color.label)),
+    ],
+    value: {value},
+    onChanged: (next) {
+      if (next.isNotEmpty) onChanged(next.first);
+    },
+    type: ToggleButtonsType.single,
+    variant: ToggleVariant.standard,
+    size: ToggleSize.sm,
+    allowEmpty: false,
+    semanticLabel: '主题色',
   );
 }
 

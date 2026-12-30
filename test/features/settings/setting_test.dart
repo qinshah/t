@@ -13,10 +13,12 @@ void main() {
 
   test('默认值', () {
     expect(Setting.themeMode.get(), ThemeMode.system);
+    expect(Setting.themeColor.get(), ThemeColor.defaultTheme);
     expect(Setting.terminalThemeMode.get(), ThemeMode.system);
     expect(Setting.terminalFontSize.get(), defaultTerminalFontSize);
     expect(Setting.quitWhenLastClosed.get(), isTrue);
     expect(Setting.themeMode.isDefault, isTrue);
+    expect(Setting.themeColor.isDefault, isTrue);
     expect(Setting.terminalThemeMode.isDefault, isTrue);
     expect(Setting.terminalFontSize.isDefault, isTrue);
     expect(Setting.quitWhenLastClosed.isDefault, isTrue);
@@ -55,6 +57,19 @@ void main() {
     await Setting.store.put('themeMode', 'unknown');
 
     expect(Setting.themeMode.get(), ThemeMode.system);
+  });
+
+  test('主题色存名称，未知值回退默认', () async {
+    await Setting.themeColor.set(ThemeColor.solarized);
+    expect(Setting.store.get<String>('themeColor'), 'solarized');
+    expect(Setting.themeColor.get(), ThemeColor.solarized);
+    expect(Setting.themeColor.isDefault, isFalse);
+
+    await Setting.themeColor.reset();
+    expect(Setting.themeColor.get(), ThemeColor.defaultTheme);
+
+    await Setting.store.put('themeColor', 'unknown');
+    expect(Setting.themeColor.get(), ThemeColor.defaultTheme);
   });
 
   test('字号存数字，读取时取整；恢复默认删除存储项', () async {

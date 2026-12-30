@@ -11,6 +11,7 @@ import 'package:veltrix_ui/veltrix_ui.dart';
 
 import 'context_menu_integration.dart';
 import 'features/settings/models/setting.dart';
+import 'features/settings/models/solarized_themes.dart';
 import 'features/settings/providers/settings_provider.dart';
 import 'features/terminal/providers/terminal_tabs_provider.dart';
 import 'features/terminal/screens/terminal_screen.dart';
@@ -133,7 +134,7 @@ class _TerminalAppState extends State<TerminalApp> with WidgetsBindingObserver {
             title: 't',
             navigatorKey: _navigatorKey,
             debugShowCheckedModeBanner: false,
-            theme: _buildTheme(_resolvedBrightness()),
+            theme: _buildTheme(_resolvedBrightness(), settings.themeColor),
             // SelectableText / SelectionArea 依赖 Material 的本地化来显示
             // 复制菜单；界面其余部分仍使用 Veltrix 组件。
             builder: (context, child) => Localizations.override(
@@ -149,10 +150,11 @@ class _TerminalAppState extends State<TerminalApp> with WidgetsBindingObserver {
   }
 }
 
-VeltrixThemeData _buildTheme(Brightness brightness) {
-  final primary = VeltrixColor.solid(const Color(0xFF2DD4BF));
-  return switch (brightness) {
-    Brightness.dark => VeltrixThemeData.dark(primary: primary),
-    Brightness.light => VeltrixThemeData.light(primary: primary),
+VeltrixThemeData _buildTheme(Brightness brightness, ThemeColor color) {
+  return switch (color) {
+    ThemeColor.defaultTheme => brightness == Brightness.dark
+        ? VeltrixThemeData.dark()
+        : VeltrixThemeData.light(),
+    ThemeColor.solarized => SolarizedThemes.veltrixTheme(brightness),
   };
 }

@@ -246,7 +246,7 @@ dart pub create -t package [package_name]
 
 - **状态管理：** 标签状态用原生 `ChangeNotifier` + `ListenableBuilder`；
   应用级偏好用 `provider` 的 `ChangeNotifierProvider<SettingsProvider>` 管理
-- **UI：** `veltrix_ui ^0.14.0`（shadcn 风格，可见 UI 不使用 Material / Cupertino）；主题用 `VeltrixThemeData.light/dark`，组件从 `package:veltrix_ui/veltrix_ui.dart` 导入。仅文本可选中复用 Flutter Material 的 `SelectableText` / `SelectionArea`，由 `VeltrixApp.builder` 注入 `DefaultMaterialLocalizations`
+- **UI：** `veltrix_ui ^0.14.0`（shadcn 风格，可见 UI 不使用 Material / Cupertino）；主题由 `SolarizedThemes.veltrixTheme` 基于 Solarized 色板派生（底层仍是 `VeltrixThemeData.light/dark`），组件从 `package:veltrix_ui/veltrix_ui.dart` 导入。仅文本可选中复用 Flutter Material 的 `SelectableText` / `SelectionArea`，由 `VeltrixApp.builder` 注入 `DefaultMaterialLocalizations`
 - **终端引擎：** `third/ghostty_dart` 子模块（`ghostty_dart` + `ghostty_dart_flutter`）
 - **PTY：** pub.dev 上的 `flutter_pty_new ^1.0.0`
 - **其他依赖：** `path_provider`（偏好文件位置，鸿蒙用
@@ -292,8 +292,8 @@ dart pub create -t package [package_name]
   直接删除存储项，`isDefault` 供设置页判断是否显示「恢复默认」。
 - 持久化 JSON 只存基本类型（`String` / `bool` / `num`），key 是
   `SettingEnum.name`；复杂值用 `enCoder` / `deCoder` 转换，不要存序列化
-  对象或颜色值。当前有 `themeMode`、`terminalThemeMode`、
-  `terminalFontSize`、`quitWhenLastClosed`、`openFromContextMenu` 五项。
+  对象或颜色值。当前有 `themeMode`、`themeColor`、`terminalThemeMode`、
+  `terminalFontSize`、`quitWhenLastClosed`、`openFromContextMenu` 六项。
 - 新增配置项必须：
   1. 在 `SettingEnum` 增加名称与标题；
   2. 增加 `Setting` 静态实例并给 `defValue`；
@@ -303,6 +303,7 @@ dart pub create -t package [package_name]
   左侧 `IconTile` 图标，中间标题与简介，右侧恢复按钮与控件。
   两个深浅项用 `veltrix_ui` 的 `ToggleButtons`，选项使用 `setting.dart`
   中定义的应用内 `ThemeMode`，标签统一翻译为「自动 / 暗色 / 亮色」；
+  主题色用 `ToggleButtons` 在「默认（veltrix_ui 自带色板）/ Solarized」间切换；
   开关项用 `veltrix_ui` 的 `Switch`，并通过 `ListTile.onPressed` 让整行
   点击都可切换；终端字号用 4–64、步进 1 的 `Slider`。
 - 终端字号是运行中高频变化的偏好：`SettingsProvider` 立即更新内存值并
@@ -310,11 +311,18 @@ dart pub create -t package [package_name]
   `flushTerminalFontSize()` 补写。默认 16，范围 4–64（常量在
   `setting.dart`），快捷键、Ctrl + 滚轮与触控缩放都走
   `setTerminalFontSize` / `zoomIn` / `zoomOut` / `resetTerminalFontSize`。
-- 终端配色没有偏好项：色板硬编码在
-  `lib/features/settings/models/solarized_themes.dart`，只按
-  `terminalThemeMode` 与 `VeltrixTheme.of(context).brightness` 取明/暗两套。
-  切换时通过 `ITerminalSession.applyTheme` → `VtTerminalController.theme`
-  热更新，不重建会话。
+- 终端配色跟随 `themeColor`：默认用
+  `VeltrixTerminalThemes.of(brightness)`（veltrix 默认中性明暗底 + 终端引擎
+  xterm 16 色），Solarized 用 `SolarizedThemes.of(brightness)`（色板在
+  `solarized_themes.dart`），再按 `terminalThemeMode` 与
+  `VeltrixTheme.of(context).brightness` 取明/暗两套。切换时通过
+  `ITerminalSession.applyTheme` → `VtTerminalController.theme` 热更新，
+  不重建会话。
+- 界面主题色由 `themeColor` 决定：默认用 `VeltrixThemeData.light/dark()`
+  自带色板，选 Solarized 时用 `SolarizedThemes.veltrixTheme(brightness)`
+  从终端同一色板派生。
+- `themeColor` 持久化在 `preferences.json` 的 `themeColor` 字段，值为
+  `"solarized"`；默认值不落盘（`Setting.set` 删除存储项）。
 - 「自动退出」默认开启；关闭最后一个标签会调用
   `TerminalTabsProvider.onLastTabClosed` 并退出应用。
 - 界面深浅由 `SettingsProvider.themeMode` 与系统亮度解析后选择

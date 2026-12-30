@@ -3,6 +3,19 @@ import '../services/settings_store.dart';
 /// 界面与终端配色的深浅模式。
 enum ThemeMode { system, dark, light }
 
+/// 界面主题色板。
+enum ThemeColor {
+  /// veltrix_ui 自带的中性色板。
+  defaultTheme('默认'),
+
+  /// 与终端共用的 Solarized 色板。
+  solarized('Solarized');
+
+  const ThemeColor(this.label);
+
+  final String label;
+}
+
 /// 终端字号：默认值、允许范围（4–64，步进 1）。
 const int defaultTerminalFontSize = 16;
 const int minTerminalFontSize = 4;
@@ -22,6 +35,7 @@ enum SettingCategory {
 /// 全部偏好项的名称与展示标题。
 enum SettingEnum {
   themeMode('深色模式', category: SettingCategory.appearance),
+  themeColor('主题色', category: SettingCategory.appearance),
   terminalThemeMode('终端深色模式', category: SettingCategory.terminal),
   terminalFontSize('终端字号', category: SettingCategory.terminal),
   quitWhenLastClosed('自动退出', category: SettingCategory.terminal),
@@ -90,6 +104,14 @@ class Setting<Value, Data> {
     deCoder: _themeModeFromName,
   );
 
+  /// 界面主题色板，默认使用 veltrix_ui 自带配色。
+  static final themeColor = Setting<ThemeColor, String>._(
+    SettingEnum.themeColor,
+    defValue: ThemeColor.defaultTheme,
+    enCoder: (value) => value.name,
+    deCoder: _themeColorFromName,
+  );
+
   /// 终端配色深浅；自动时跟随应用主题亮度。
   static final terminalThemeMode = Setting<ThemeMode, String>._(
     SettingEnum.terminalThemeMode,
@@ -125,6 +147,14 @@ ThemeMode _themeModeFromName(String name) {
     if (mode.name == name) return mode;
   }
   return ThemeMode.system;
+}
+
+/// 名称转 [ThemeColor]；未知值回退默认。
+ThemeColor _themeColorFromName(String name) {
+  for (final color in ThemeColor.values) {
+    if (color.name == name) return color;
+  }
+  return ThemeColor.defaultTheme;
 }
 
 /// 设置界面上的中文标签。

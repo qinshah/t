@@ -3,15 +3,80 @@ import 'dart:ui' show Brightness;
 import 'package:flutter/painting.dart';
 import 'package:ghostty_dart_flutter/ghostty_dart_flutter.dart'
     show VtTerminalTheme;
+import 'package:veltrix_ui/veltrix_ui.dart' show VeltrixColor, VeltrixThemeData;
 
-/// Solarized 终端配色。
+/// Solarized 配色，应用界面与终端共用同一套色值。
 ///
 /// 16 色沿用 Solarized 官方色号；浅色背景 `base3`、深色背景 `base03`。
 /// 搜索高亮沿用上游默认值，只跟终端配色无关。
 abstract final class SolarizedThemes {
-  /// 按亮度取对应的一套色板。
+  static const _base02 = Color(0xFF073642);
+  static const _base01 = Color(0xFF586E75);
+  static const _base2 = Color(0xFFEEE8D5);
+  static const _base3 = Color(0xFFFDF6E3);
+
+  /// base01 半透明，用作深色主题的细分隔线。
+  static const _darkBorder = Color(0x80586E75);
+
+  /// 按亮度取对应的一套终端色板。
   static VtTerminalTheme of(Brightness brightness) =>
       brightness == Brightness.dark ? dark : light;
+
+  /// 按亮度取对应的界面主题：底色、文字、边框与强调色都取自同一套
+  /// Solarized 色板，与终端配色保持一致。
+  static VeltrixThemeData veltrixTheme(Brightness brightness) {
+    final palette = of(brightness);
+    return switch (brightness) {
+      Brightness.dark => VeltrixThemeData.dark().copyWith(
+        background: palette.background,
+        foreground: palette.foreground,
+        mutedForeground: _base01,
+        border: _darkBorder,
+        subtle: _base02,
+        primary: VeltrixColor.solid(palette.blue),
+        secondary: VeltrixColor(
+          fill: _base02,
+          on: palette.foreground,
+          accent: _base01,
+        ),
+        surface: VeltrixColor(
+          fill: _base02,
+          on: palette.foreground,
+          border: _darkBorder,
+          accent: palette.foreground,
+        ),
+        info: VeltrixColor.solid(palette.blue),
+        success: VeltrixColor.solid(palette.green),
+        warning: VeltrixColor.solid(palette.yellow),
+        destructive: VeltrixColor.solid(palette.red),
+        focusRing: palette.blue,
+      ),
+      Brightness.light => VeltrixThemeData.light().copyWith(
+        background: palette.background,
+        foreground: palette.foreground,
+        mutedForeground: _base01,
+        border: _base2,
+        subtle: _base2,
+        primary: VeltrixColor.solid(palette.blue),
+        secondary: VeltrixColor(
+          fill: _base2,
+          on: palette.foreground,
+          accent: _base01,
+        ),
+        surface: VeltrixColor(
+          fill: _base3,
+          on: palette.foreground,
+          border: _base2,
+          accent: palette.foreground,
+        ),
+        info: VeltrixColor.solid(palette.blue),
+        success: VeltrixColor.solid(palette.green),
+        warning: VeltrixColor.solid(palette.yellow),
+        destructive: VeltrixColor.solid(palette.red),
+        focusRing: palette.blue,
+      ),
+    };
+  }
 
   /// Solarized Light：浅米色背景，默认配色。
   static const light = VtTerminalTheme(

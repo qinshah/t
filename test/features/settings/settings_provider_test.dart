@@ -3,6 +3,7 @@ import 'dart:ui' show Brightness;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:t/features/settings/models/setting.dart';
 import 'package:t/features/settings/models/solarized_themes.dart';
+import 'package:t/features/settings/models/veltrix_terminal_themes.dart';
 import 'package:t/features/settings/providers/settings_provider.dart';
 import 'package:t/features/settings/services/settings_store.dart';
 
@@ -19,7 +20,21 @@ void main() {
   });
 
   group('SettingsProvider.terminalThemeFor', () {
-    test('默认自动跟随应用主题亮度', () {
+    test('默认主题色下终端使用 veltrix 配套色板并跟随亮度', () {
+      expect(settings.themeColor, ThemeColor.defaultTheme);
+      expect(settings.terminalThemeMode, ThemeMode.system);
+      expect(
+        settings.terminalThemeFor(Brightness.dark),
+        VeltrixTerminalThemes.dark,
+      );
+      expect(
+        settings.terminalThemeFor(Brightness.light),
+        VeltrixTerminalThemes.light,
+      );
+    });
+
+    test('Solarized 主题色下终端跟随应用主题亮度', () {
+      settings.setThemeColor(ThemeColor.solarized);
       expect(settings.terminalThemeMode, ThemeMode.system);
       expect(settings.terminalThemeFor(Brightness.dark), SolarizedThemes.dark);
       expect(
@@ -29,6 +44,7 @@ void main() {
     });
 
     test('暗色 / 亮色强制覆盖应用亮度', () {
+      settings.setThemeColor(ThemeColor.solarized);
       settings.setTerminalThemeMode(ThemeMode.dark);
       expect(settings.terminalThemeFor(Brightness.light), SolarizedThemes.dark);
 
@@ -37,6 +53,7 @@ void main() {
     });
 
     test('恢复默认后重新跟随应用主题', () {
+      settings.setThemeColor(ThemeColor.solarized);
       settings.setTerminalThemeMode(ThemeMode.dark);
       expect(settings.isTerminalThemeModeDefault, isFalse);
 
@@ -55,6 +72,19 @@ void main() {
       settings.setThemeMode(ThemeMode.dark);
       expect(settings.themeMode, ThemeMode.dark);
       expect(settings.isThemeModeDefault, isFalse);
+    });
+
+    test('主题色默认用 veltrix_ui 默认，可切换并恢复', () {
+      expect(settings.themeColor, ThemeColor.defaultTheme);
+      expect(settings.isThemeColorDefault, isTrue);
+
+      settings.setThemeColor(ThemeColor.solarized);
+      expect(settings.themeColor, ThemeColor.solarized);
+      expect(settings.isThemeColorDefault, isFalse);
+
+      settings.resetThemeColor();
+      expect(settings.themeColor, ThemeColor.defaultTheme);
+      expect(settings.isThemeColorDefault, isTrue);
     });
 
     test('自动退出默认开启，可修改与恢复', () {

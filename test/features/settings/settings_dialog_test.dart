@@ -53,6 +53,7 @@ void main() {
     await openDialog(tester);
 
     expect(find.text('深色模式'), findsOneWidget);
+    expect(find.text('主题色'), findsOneWidget);
     expect(find.text('终端深色模式'), findsOneWidget);
     expect(find.text('终端字号'), findsOneWidget);
     expect(find.text('自动退出'), findsOneWidget);
@@ -72,6 +73,21 @@ void main() {
     expect(find.text('检查更新'), findsOneWidget);
     expect(find.text('图片渲染测试'), findsOneWidget);
     expect(find.text('关于 t'), findsOneWidget);
+  });
+
+  testWidgets('主题色可切换为 Solarized 并恢复默认', (tester) async {
+    await tester.pumpWidget(host());
+    await openDialog(tester);
+
+    await tester.tap(find.text('Solarized'));
+    await tester.pumpAndSettle();
+    expect(settings.themeColor, ThemeColor.solarized);
+    expect(resetButton, findsOneWidget);
+
+    await tester.tap(resetButton);
+    await tester.pumpAndSettle();
+    expect(settings.themeColor, ThemeColor.defaultTheme);
+    expect(resetButton, findsNothing);
   });
 
   testWidgets('窄屏铺满窗口', (tester) async {

@@ -7,6 +7,7 @@ import 'package:ghostty_dart_flutter/ghostty_dart_flutter.dart'
 import '../../../context_menu_integration.dart';
 import '../models/setting.dart';
 import '../models/solarized_themes.dart';
+import '../models/veltrix_terminal_themes.dart';
 
 /// 应用级偏好的状态入口。
 ///
@@ -31,6 +32,9 @@ class SettingsProvider extends ChangeNotifier {
   /// 界面深浅色模式。
   ThemeMode get themeMode => Setting.themeMode.get();
 
+  /// 界面主题色板。
+  ThemeColor get themeColor => Setting.themeColor.get();
+
   /// 终端配色深浅；自动时跟随应用主题亮度。
   ThemeMode get terminalThemeMode => Setting.terminalThemeMode.get();
 
@@ -46,6 +50,9 @@ class SettingsProvider extends ChangeNotifier {
   /// 界面模式是否仍为默认。
   bool get isThemeModeDefault => Setting.themeMode.isDefault;
 
+  /// 主题色是否仍为默认。
+  bool get isThemeColorDefault => Setting.themeColor.isDefault;
+
   /// 终端模式是否仍为默认。
   bool get isTerminalThemeModeDefault => Setting.terminalThemeMode.isDefault;
 
@@ -60,7 +67,7 @@ class SettingsProvider extends ChangeNotifier {
   bool get isOpenFromContextMenuDefault =>
       Setting.openFromContextMenu.isDefault;
 
-  /// 按终端偏好与**应用主题**亮度决定终端用哪套色板。
+  /// 按界面主题色、终端深浅偏好与**应用主题**亮度决定终端用哪套色板。
   ///
   /// [appBrightness] 是当前 `VeltrixTheme.of(context).brightness`，也就是
   /// `VeltrixApp` 解析 `themeMode` 之后实际使用的深浅色。
@@ -71,13 +78,23 @@ class SettingsProvider extends ChangeNotifier {
       ThemeMode.dark => Brightness.dark,
       ThemeMode.light => Brightness.light,
     };
-    return SolarizedThemes.of(brightness);
+    return switch (themeColor) {
+      ThemeColor.defaultTheme => VeltrixTerminalThemes.of(brightness),
+      ThemeColor.solarized => SolarizedThemes.of(brightness),
+    };
   }
 
   /// 修改界面深浅色模式。
   void setThemeMode(ThemeMode mode) {
     if (mode == themeMode) return;
     unawaited(Setting.themeMode.set(mode));
+    notifyListeners();
+  }
+
+  /// 修改界面主题色板。
+  void setThemeColor(ThemeColor color) {
+    if (color == themeColor) return;
+    unawaited(Setting.themeColor.set(color));
     notifyListeners();
   }
 
@@ -144,6 +161,9 @@ class SettingsProvider extends ChangeNotifier {
 
   /// 界面模式恢复默认。
   void resetThemeMode() => _reset(Setting.themeMode);
+
+  /// 主题色恢复默认。
+  void resetThemeColor() => _reset(Setting.themeColor);
 
   /// 终端模式恢复默认。
   void resetTerminalThemeMode() => _reset(Setting.terminalThemeMode);
