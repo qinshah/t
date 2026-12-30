@@ -39,7 +39,7 @@ Future<T?> showSettingsDialogOn<T>(NavigatorState navigator) {
       builder: (context) => const _ResponsiveSettingsDialog(),
       barrierColor: theme.barrierColor,
       barrierBlur: theme.barrierBlur,
-      barrierDismissible: false,
+      barrierDismissible: true,
     ),
   );
 }

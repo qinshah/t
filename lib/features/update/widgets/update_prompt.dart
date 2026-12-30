@@ -74,6 +74,7 @@ Future<void> _showUpdateDialog(
           ),
           barrierColor: theme.barrierColor,
           barrierBlur: theme.barrierBlur,
+          barrierDismissible: true,
         ),
       )
       .whenComplete(() => _dialogOpen = false);
@@ -108,7 +109,7 @@ Future<void> _showNotice(NavigatorState navigator, String message) {
       ),
       barrierColor: theme.barrierColor,
       barrierBlur: theme.barrierBlur,
-      barrierDismissible: false,
+      barrierDismissible: true,
     ),
   );
 }

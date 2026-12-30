@@ -54,6 +54,7 @@ Future<void> showAppAboutDialogOn(
           _AboutDialog(name: name, version: version, copyright: copyright),
       barrierColor: theme.barrierColor,
       barrierBlur: theme.barrierBlur,
+      barrierDismissible: true,
     ),
   );
 }

@@ -87,6 +87,16 @@ void main() {
     expect(find.text('终端深色模式'), findsOneWidget);
   });
 
+  testWidgets('宽屏点击对话框外部关闭', (tester) async {
+    await tester.pumpWidget(host());
+    await openDialog(tester);
+    expect(dialogPanel, findsOneWidget);
+
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(dialogPanel, findsNothing);
+  });
+
   testWidgets('对话框打开后跨过断点会实时切换形态', (tester) async {
     await tester.pumpWidget(host());
     await openDialog(tester);
