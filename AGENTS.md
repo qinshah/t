@@ -246,17 +246,15 @@ dart pub create -t package [package_name]
 
 - **状态管理：** 标签状态用原生 `ChangeNotifier` + `ListenableBuilder`；
   应用级偏好用 `provider` 的 `ChangeNotifierProvider<SettingsProvider>` 管理
-- **UI：** Material 3（`useMaterial3: true`），不使用 Hux
+- **UI：** `veltrix_ui ^0.14.0`（shadcn 风格，可见 UI 不使用 Material / Cupertino）；主题用 `VeltrixThemeData.light/dark`，组件从 `package:veltrix_ui/veltrix_ui.dart` 导入。仅文本可选中复用 Flutter Material 的 `SelectableText` / `SelectionArea`，由 `VeltrixApp.builder` 注入 `DefaultMaterialLocalizations`
 - **终端引擎：** `third/ghostty_dart` 子模块（`ghostty_dart` + `ghostty_dart_flutter`）
 - **PTY：** pub.dev 上的 `flutter_pty_new ^1.0.0`
-- **其他依赖：** `panes ^1.6.0`（宽屏可拖侧边栏）、
-  `path_provider`（偏好文件位置，鸿蒙用
+- **其他依赖：** `path_provider`（偏好文件位置，鸿蒙用
   `gitcode.com/CPF-Flutter/flutter_packages` 的 `br_path_provider-v2.1.4_ohos_dev`
   分支）、`provider ^6.1.5`（偏好状态）、`http ^1.6.0`（GitHub
   Release API）、`package_info_plus ^10.2.2`（读应用版本，暂无 ohos 实现）、
   `url_launcher ^6.3.3` + `url_launcher_ohos`（系统浏览器打开下载链接，
   鸿蒙实现取同一仓库的 `br_url_launcher-v6.3.2_ohos_dev` 分支）、
-  `flutter_context_menu ^0.4.2`（tab 右键/长按菜单与「移动到…」二级菜单）、
   `device_info_plus ^13.3.0`（读取 Android ABI，选择对应 APK）、
   `os_context_menu`（`third/os_context_menu` 子模块，系统右键菜单插件）
 - **范围：** 应用只提供终端功能，不内置 MCP 服务、driver 入口或调试脚本
@@ -267,15 +265,17 @@ dart pub create -t package [package_name]
   （常见手机逻辑宽度约 390–412 的 1.4 倍）。
 - 尺寸在 `lib/features/terminal/screens/terminal_screen.dart`：
   侧边栏初始 264，可拖动范围 200–420。
-- 宽屏：`MultiPane`（`panes` 包）常驻侧边栏 + 内容区，分隔条可拖动；
-  窄屏：AppBar 抽屉 + 内容区。
+- 宽屏：`ResizablePanelGroup`（`veltrix_ui`）常驻侧边栏 + 内容区，
+  `ResizableHandle` 可拖动；宽度按 200–420 约束并保留在 `_sidebarWidth`。
+  窄屏：自定义顶部栏（侧边抽屉入口）+ 内容区。
+- tab 右键/长按菜单用 `veltrix_ui` 的 `ContextMenu`，`SubmenuButton` 提供
+  「移动到…」二级菜单。
 - 侧边栏宽屏常驻与窄屏抽屉直接复用同一个 `TerminalSidebar`，不区分变体；
-  侧边栏内部通过是否位于 `Drawer` 中决定操作后是否收起抽屉。
-- 右上角操作：侧边栏头部（两种布局都有）与窄屏 AppBar `actions` 都提供
+  侧边栏通过 `inDrawer` 标记决定操作后是否收起抽屉。
+- 右上角操作：侧边栏头部（两种布局都有）与窄屏顶部栏都提供
   「新建终端 → 设置」，顺序一致。
-- 设置对话框按同一断点决定形态：两种形态都是普通 `Dialog` 覆盖层，
-  不使用 `Dialog.fullscreen`（会触发系统级全屏）。宽屏保留默认
-  `insetPadding` 并限制内容最大 520×560；窄屏 `insetPadding: EdgeInsets.zero`
+- 设置对话框按同一断点决定形态：通过 `veltrix_ui` 的 `DialogRoute` 覆盖在
+  当前窗口内（不使用系统级全屏）。宽屏居中并限制内容最大 520×560；窄屏
   铺满窗口。对话框打开期间跨过断点要实时切换。
 - 两种布局共享同一个 `TerminalTabsProvider`，改变窗口宽度不会重建会话。
 - 所有标签的 `TerminalPanel` 必须留在 widget 树中（`IndexedStack`），
@@ -293,16 +293,18 @@ dart pub create -t package [package_name]
 - 持久化 JSON 只存基本类型（`String` / `bool` / `num`），key 是
   `SettingEnum.name`；复杂值用 `enCoder` / `deCoder` 转换，不要存序列化
   对象或颜色值。当前有 `themeMode`、`terminalThemeMode`、
-  `terminalFontSize`、`quitWhenLastClosed` 四项。
+  `terminalFontSize`、`quitWhenLastClosed`、`openFromContextMenu` 五项。
 - 新增配置项必须：
   1. 在 `SettingEnum` 增加名称与标题；
   2. 增加 `Setting` 静态实例并给 `defValue`；
   3. 在 `SettingsProvider` 暴露 getter / setter / reset / `isXxxDefault`；
   4. 在设置对话框用 `_PreferenceTile` 展示。
-- 设置项布局：标题行是「标题 + 恢复按钮 + 控件」，下一行是简介。
-  两个深浅项用 `CupertinoSlidingSegmentedControl`，选项直接复用 SDK
-  `ThemeMode`，标签统一翻译为「自动 / 暗色 / 亮色」；开关项用 `Switch`；
-  终端字号用 4–64、步进 1 的 `Slider`。
+- 设置项布局：每项是一个 `ListTile(variant: ListTileVariant.outline)`，
+  左侧 `IconTile` 图标，中间标题与简介，右侧恢复按钮与控件。
+  两个深浅项用 `veltrix_ui` 的 `ToggleButtons`，选项使用 `setting.dart`
+  中定义的应用内 `ThemeMode`，标签统一翻译为「自动 / 暗色 / 亮色」；
+  开关项用 `veltrix_ui` 的 `Switch`，并通过 `ListTile.onPressed` 让整行
+  点击都可切换；终端字号用 4–64、步进 1 的 `Slider`。
 - 终端字号是运行中高频变化的偏好：`SettingsProvider` 立即更新内存值并
   通知界面，写入磁盘用 5 秒防抖（每次修改重置 timer），应用退出前
   `flushTerminalFontSize()` 补写。默认 16，范围 4–64（常量在
@@ -310,13 +312,14 @@ dart pub create -t package [package_name]
   `setTerminalFontSize` / `zoomIn` / `zoomOut` / `resetTerminalFontSize`。
 - 终端配色没有偏好项：色板硬编码在
   `lib/features/settings/models/solarized_themes.dart`，只按
-  `terminalThemeMode` 与 `Theme.of(context).brightness` 取明/暗两套。
+  `terminalThemeMode` 与 `VeltrixTheme.of(context).brightness` 取明/暗两套。
   切换时通过 `ITerminalSession.applyTheme` → `VtTerminalController.theme`
   热更新，不重建会话。
 - 「自动退出」默认开启；关闭最后一个标签会调用
   `TerminalTabsProvider.onLastTabClosed` 并退出应用。
-- 界面深浅映射到 `MaterialApp.themeMode`；浅色与深色两套 `ThemeData`
-  都要维护，不要在页面里硬编码背景色。
+- 界面深浅由 `SettingsProvider.themeMode` 与系统亮度解析后选择
+  `VeltrixThemeData.light/dark`；浅色与深色两套主题都要维护，不要在页面里
+  硬编码背景色。
 
 ### TERM 与颜色
 

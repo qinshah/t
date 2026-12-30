@@ -13,7 +13,7 @@ Ghostty 的终端引擎）负责解析与渲染，**flutter_pty_new** 负责本�
 - 终端能力来自 libghostty-vt：ANSI / 真彩色、全屏程序（`vim`、`top`）、
   鼠标上报、IME、选择与复制粘贴、Kitty 图形协议（PNG 已接入）。
 - 终端尺寸随窗口/侧边栏变化自动同步给 PTY。
-- 响应式布局：窗口宽度 ≥ 560 时显示常驻侧边栏，否则收进 AppBar 抽屉。
+- 响应式布局：窗口宽度 ≥ 560 时显示常驻侧边栏，否则收进顶部栏的侧边抽屉。
 - 检查更新：启动时静默检查一次 GitHub Release，设置里可手动检查；下载用
   系统浏览器打开对应平台的安装包。
 
@@ -86,7 +86,7 @@ flutter build macos      # 生产构建
 | `package_info_plus` | pub.dev `^10.2.2` | 读取应用版本号 |
 | `device_info_plus` | pub.dev `^13.3.0` | 读取 Android ABI，选择对应 APK |
 | `url_launcher` | pub.dev `^6.3.3` | 用系统浏览器打开下载链接 |
-| `flutter_context_menu` | pub.dev `^0.4.2` | tab 右键/长按菜单（「移动到…」二级菜单） |
+| `veltrix_ui` | pub.dev `^0.14.0` | 界面组件与主题（shadcn 风格，含分栏、右键菜单；仅文本选择复用 Flutter Material 的 `SelectableText`） |
 | `os_context_menu` | `third/os_context_menu` 子模块 | 系统文件管理器右键菜单（Windows / macOS / Linux） |
 
 `ghostty_dart_flutter` 的 pubspec 把 `ghostty_dart` 声明为托管依赖，直接再加
@@ -136,7 +136,7 @@ path 依赖会与它冲突；因此根 `pubspec.yaml` 用 `dependency_overrides`
 ```
 lib/
 ├── main.dart                         # runApp + Kitty PNG 解码钩子
-├── app.dart                          # MaterialApp + 主题 + 启动检查更新
+├── app.dart                          # VeltrixApp + 主题 + 启动检查更新
 ├── app_menu.dart                     # macOS 菜单事件分发
 ├── terminal_windowing.dart           # 多窗口协调：窗口注册、关闭拦截、跨窗口移动
 ├── app_breakpoints.dart              # 响应式断点
