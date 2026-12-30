@@ -17,30 +17,23 @@ description: t 项目（Flutter 多标签终端）的发版流程：修改 pubsp
 - `pubspec.yaml` 的 `version: 0.1.0+1` → tag 必须是 `v0.1.0`（`+1` 为构建号，不参与比较）。
 - workflow 的 `prepare` job 会校验两者，不一致直接失败。
 
-## 关键约定：action 的 Flutter 版本取本地同 minor 的最新 patch
+## 关键约定：Flutter 版本与构建分支
 
-先读本地版本，再查同一 `major.minor` 下的最新 patch 填进 action：
-
-```bash
-mise current                              # 例如 flutter oh-3.47.7
-flutter --version                         # 确认 Flutter / Dart 版本
-sed -n '/^environment:/,/^[^ ]/p' pubspec.yaml   # sdk 约束，当前 ^3.13.5
-
-# 查 3.47.x 的最新官方 stable
-curl -s https://storage.googleapis.com/flutter_infra_release/releases/releases_macos.json \
-  | python3 -c 'import json,sys; v={r["version"] for r in json.load(sys.stdin)["releases"]}; print(max((x for x in v if x.startswith("3.47.")), key=lambda x: tuple(map(int, x.split(".")))))'
-```
-
-- 本地 `oh-3.47.7` → 取 `3.47.x` 最新版（当前 **3.47.9**），而不是固定在
-  3.47.7。本地 `oh-3.47.1` 同理取 `3.47.x` 最新。
-- 不要主动跳到 3.50 等新大版本，除非本地已经升级并验证过。
-- 确认该版本自带 Dart 满足 `environment.sdk` 与 `ghostty_dart_flutter` 的
-  `flutter >= 3.47.0`，取较高者：
-  - 3.47.3 / 3.47.4 → Dart 3.13.3（**不满足** `^3.13.5`）
-  - 3.47.6 / 3.47.7 → Dart 3.13.5；3.47.9 → Dart 3.13.7（满足，当前固定
-    **3.47.9**）
-- 只升 Flutter、不要为了过 CI 调低 pubspec 的 SDK 约束。
-- Android 的 AGP 跟随本地已验证配置（当前 `9.1.0`）；只有 CI 明确报最低版本
+- 本地使用 mise 管理的 `oh-3.50`（`Flutter 3.50.0+ohos-0.0.1-pre`、
+  Dart 3.14.0）。CI 的版本固定在 `.github/workflows/release.yml` 的
+  `FLUTTER_VERSION` / `FLUTTER_REPO` / `FLUTTER_REF`，升级本地 SDK 时同步
+  该文件，并保证满足 `pubspec.yaml` 的 `environment.sdk`（当前 `^3.13.5`）
+  与 `ghostty_dart_flutter` 的 `flutter >= 3.47.0`。
+- 桌面端（Windows / macOS）：CI 从 `FLUTTER_REPO` 克隆 `FLUTTER_REF`
+  （当前 `oh-3.50.0-preview`），因为多窗口 windowing 目前只有该 fork 能正常
+  启用；构建前执行 `flutter config --enable-windowing`。不要换回官方
+  stable（没有 `_window.dart`，多窗口代码无法编译）。
+- Android：CI 使用官方 stable `FLUTTER_VERSION`（当前 **3.50.1**），构建前
+  `flutter config --no-enable-windowing`；oh fork 的 Android AOT 会崩，
+  不要用 fork 构建 Android。
+- 换 `FLUTTER_REF` 前必须先本地 `flutter build macos --release` 验证
+  windowing 在 release 下可用，并跑 `flutter analyze` / `flutter test`。
+- Android 的 AGP 跟随本地已验证配置（当前 `9.1.1`）；只有 CI 明确报最低版本
   不足时才升级，并在本地重新验证。
 - 升级 Flutter 版本后先本地 `flutter pub get`、`flutter analyze`、
   `flutter test`，再发版。

@@ -24,9 +24,10 @@ Ghostty 的终端引擎）负责解析与渲染，**flutter_pty_new** 负责本�
 ## 环境要求
 
 - macOS 12 或更高（工程部署目标为 12.0）。
-- Flutter 3.47 或更高（`ghostty_dart_flutter` 要求 `flutter >= 3.47.0`、
-  `sdk ^3.13.5`；本机使用 mise 管理的 oh-3.47.7，CI 取同一 minor 的最新
-  patch：官方 3.47.9 stable，Dart 3.13.7）。
+- Flutter 3.50 或更高（`ghostty_dart_flutter` 要求 `flutter >= 3.47.0`、
+  `sdk ^3.13.5`；本机使用 mise 管理的 oh-3.50，`Flutter 3.50.0+ohos`、
+  Dart 3.14.0；CI 桌面端克隆 oh fork 的 `oh-3.50.0-preview` 分支，Android
+  使用官方 3.50.1）。
 - Xcode 命令行工具（构建 macOS 目标需要）。
 - 首次 `flutter pub get` / 构建需要网络：`ghostty_dart` 的 build hook 会下载
   按 sha256 固定的预编译 libghostty-vt 动态库。
@@ -96,6 +97,10 @@ flutter build macos      # 生产构建
 | `package_info_plus` | pub.dev `^10.2.2` | 读取应用版本号 |
 | `device_info_plus` | pub.dev `^13.3.0` | 读取 Android ABI，选择对应 APK |
 | `url_launcher` | pub.dev `^6.3.3` | 用系统浏览器打开下载链接 |
+| `url_launcher_ohos` | 鸿蒙 fork（gitcode `br_url_launcher-v6.3.2_ohos_dev`） | `url_launcher` 的鸿蒙实现 |
+| `path_provider` | 鸿蒙 fork（gitcode `br_path_provider-v2.1.4_ohos_dev`） | 偏好与终端列表文件位置 |
+| `provider` | pub.dev `^6.1.5` | 应用级偏好状态管理 |
+| `permission_handler` | pub.dev `^13.0.2` | Android 申请所有文件访问权限 |
 | `veltrix_ui` | pub.dev `^0.14.0` | 界面组件与主题（shadcn 风格，含分栏、右键菜单；仅文本选择复用 Flutter Material 的 `SelectableText`） |
 | `os_context_menu` | `third/os_context_menu` 子模块 | 系统文件管理器右键菜单（Windows / macOS / Linux） |
 
@@ -145,7 +150,7 @@ path 依赖会与它冲突；因此根 `pubspec.yaml` 用 `dependency_overrides`
 
 ```
 lib/
-├── main.dart                         # runApp + Kitty PNG 解码钩子
+├── main.dart                         # runApp、macOS 工作目录切换、Kitty PNG 钩子与 Android 权限
 ├── app.dart                          # VeltrixApp + 主题 + 启动检查更新
 ├── app_menu.dart                     # macOS 菜单事件分发
 ├── terminal_windowing.dart           # 多窗口协调：窗口注册、关闭拦截、跨窗口移动
