@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart' show ThemeMode;
-
 import '../services/settings_store.dart';
+
+/// 界面与终端配色的深浅模式。
+enum ThemeMode { system, dark, light }
 
 /// 终端字号：默认值、允许范围（4–64，步进 1）。
 const int defaultTerminalFontSize = 16;

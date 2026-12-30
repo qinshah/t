@@ -118,14 +118,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_context_menu:
-    dependency: "direct main"
-    description:
-      name: flutter_context_menu
-      sha256: "7040c03fb9cb2a113282d836edadf32b6cdff67cccdf3d158e7411ecc15d7712"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "0.4.2"
   flutter_lints:
     dependency: "direct dev"
     description:
@@ -332,14 +324,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "4.1.0"
-  panes:
-    dependency: "direct main"
-    description:
-      name: panes
-      sha256: aa438a7a4df57b766b1d9abb04c9c5d817eb2476c90daa74e1cacb7ab2d5ef54
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.6.0"
   path:
     dependency: transitive
     description:
@@ -636,6 +620,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.4.4"
+  veltrix_ui:
+    dependency: "direct main"
+    description:
+      name: veltrix_ui
+      sha256: "6d71b5e8ef99be07d091f6373fc7f23e4bf04197b171d1c540528ce019dc7bfa"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "0.14.0"
   vm_service:
     dependency: transitive
     description:

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:ghostty_dart_flutter/ghostty_dart_flutter.dart'
     show VtTerminalTheme;
 
@@ -11,7 +11,7 @@ import '../models/solarized_themes.dart';
 /// 应用级偏好的状态入口。
 ///
 /// 值本身由 [Setting] 的静态实例持有并直接落盘；这里负责在修改后通知
-/// 界面重建，并把偏好翻译成 `MaterialApp` / 终端需要的类型。
+/// 界面重建，并把偏好翻译成 `VeltrixApp` / 终端需要的类型。
 /// 终端字号是例外：它会被滚轮/手势高频修改，内存值由本类持有，落盘用
 /// 5 秒防抖（见 [setTerminalFontSize]）。
 class SettingsProvider extends ChangeNotifier {
@@ -62,8 +62,8 @@ class SettingsProvider extends ChangeNotifier {
 
   /// 按终端偏好与**应用主题**亮度决定终端用哪套色板。
   ///
-  /// [appBrightness] 是当前 `Theme.of(context).brightness`，也就是
-  /// MaterialApp 解析 `themeMode` 之后实际使用的深浅色。
+  /// [appBrightness] 是当前 `VeltrixTheme.of(context).brightness`，也就是
+  /// `VeltrixApp` 解析 `themeMode` 之后实际使用的深浅色。
   /// 自动模式直接跟随它，暗色 / 亮色则强制覆盖。
   VtTerminalTheme terminalThemeFor(Brightness appBrightness) {
     final brightness = switch (terminalThemeMode) {

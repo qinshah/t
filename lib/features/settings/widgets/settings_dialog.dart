@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:os_context_menu/os_context_menu.dart';
 import 'package:provider/provider.dart';
+import 'package:veltrix_ui/veltrix_ui.dart';
 
 import '../../../app_breakpoints.dart';
 import '../../../context_menu_integration.dart';
@@ -19,12 +19,12 @@ import '../providers/settings_provider.dart';
 ///
 /// 对话框的形态由 [_ResponsiveSettingsDialog] 在每次布局时按当前宽度决定：
 /// 宽屏保留内边距并限制最大尺寸；窄屏去掉内边距、铺满窗口。两种形态都
-/// 是同一个 [Dialog]，窗口在对话框打开期间跨过断点也会实时调整。
+/// 是同一个覆盖层，窗口在对话框打开期间跨过断点也会实时调整。
 ///
-/// 这里直接 push [DialogRoute] 而不是 `showDialog`：当前 Flutter SDK 开启
-/// windowing 时，`showDialog` 会尝试创建原生对话框窗口并在 macOS 上触发
+/// 这里直接 push [DialogRoute]：开启 windowing 时 Material 的 `showDialog`
+/// 会尝试创建原生对话框窗口并在 macOS 上触发
 /// `Multiview can only be enabled before adding any view controllers` 崩溃。
-/// [DialogRoute] 仍然是普通路由，渲染在同一个窗口内。
+/// [DialogRoute] 是普通路由，渲染在同一个窗口内。
 Future<T?> showSettingsDialog<T>(BuildContext context) {
   return showSettingsDialogOn<T>(Navigator.of(context, rootNavigator: true));
 }
@@ -33,19 +33,22 @@ Future<T?> showSettingsDialog<T>(BuildContext context) {
 ///
 /// 供没有 [BuildContext] 的入口（如 macOS 应用菜单）使用。
 Future<T?> showSettingsDialogOn<T>(NavigatorState navigator) {
+  final theme = VeltrixTheme.of(navigator.overlay!.context);
   return navigator.push<T>(
     DialogRoute<T>(
-      context: navigator.overlay!.context,
       builder: (context) => const _ResponsiveSettingsDialog(),
+      barrierColor: theme.barrierColor,
+      barrierBlur: theme.barrierBlur,
+      barrierDismissible: false,
     ),
   );
 }
 
-/// 按当前宽度调整同一个 [Dialog] 的内边距与尺寸约束。
+/// 按当前宽度调整同一个设置面板的内边距与尺寸约束。
 ///
-/// 两种形态都是普通 [Dialog] 覆盖层，不会触发系统级全屏：
-/// - 窄屏：`insetPadding` 为 0，铺满窗口；
-/// - 宽屏：保留默认内边距，内容最大 520×560。
+/// 两种形态都是普通覆盖层，不会触发系统级全屏：
+/// - 窄屏：铺满窗口；
+/// - 宽屏：居中并限制内容最大 520×560。
 ///
 /// 依赖 `MediaQuery`，窗口尺寸变化时会自动重建。
 class _ResponsiveSettingsDialog extends StatelessWidget {
@@ -54,20 +57,30 @@ class _ResponsiveSettingsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= wideLayoutBreakpoint;
+    final theme = VeltrixTheme.of(context);
     if (!wide) {
-      // 铺满窗口时不能有圆角，否则四角会露出底下内容。
-      return const Dialog(
-        insetPadding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-        child: _SettingsBody(),
+      return SizedBox.expand(
+        key: const ValueKey('settings-dialog'),
+        child: ColoredBox(
+          color: theme.surface.fill,
+          child: const _SettingsBody(),
+        ),
       );
     }
-    return Dialog(
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 560),
-        child: const _SettingsBody(),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          key: const ValueKey('settings-dialog'),
+          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 560),
+          child: VeltrixSurface(
+            color: theme.surface,
+            borderRadius: theme.radius * 1.5,
+            elevation: 3,
+            clipChild: true,
+            child: const _SettingsBody(),
+          ),
+        ),
       ),
     );
   }
@@ -79,7 +92,7 @@ class _SettingsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = VeltrixTheme.of(context);
     return SafeArea(
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {
@@ -87,26 +100,30 @@ class _SettingsBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 8, 10),
+                padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Text('设置', style: theme.textTheme.titleLarge),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
-                      tooltip: '关闭',
+                    Expanded(child: Text('设置', style: theme.typography.h4)),
+                    Tooltip(
+                      message: '关闭',
+                      child: Button.icon(
+                        variant: ButtonVariant.ghost,
+                        size: ButtonSize.iconSm,
+                        icon: const VeltrixIcon(VeltrixIcons.close, size: 16),
+                        semanticLabel: '关闭',
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1),
+              const Divider(),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                   children: [
                     _PreferenceTile(
+                      icon: VeltrixIcons.sun,
                       title: '深色模式',
                       subtitle: '自动跟随系统；暗色 / 亮色固定界面深浅。',
                       modified: !settings.isThemeModeDefault,
@@ -117,6 +134,7 @@ class _SettingsBody extends StatelessWidget {
                       ),
                     ),
                     _PreferenceTile(
+                      icon: VeltrixIcons.moon,
                       title: '终端深色模式',
                       subtitle: '自动时跟随应用主题深浅；也可单独固定为暗色或亮色。',
                       modified: !settings.isTerminalThemeModeDefault,
@@ -127,25 +145,25 @@ class _SettingsBody extends StatelessWidget {
                       ),
                     ),
                     _PreferenceTile(
+                      icon: VeltrixIcons.type,
                       title: '终端字号',
                       subtitle:
                           '范围 $minTerminalFontSize–$maxTerminalFontSize，默认 '
-                          '$defaultTerminalFontSize；Ctrl + 0 / - / =、'
-                          'Ctrl + 滚轮或双指缩放也可调整。',
+                          '$defaultTerminalFontSize；Ctrl + 滚轮或手势缩放也可调整。',
                       modified: !settings.isTerminalFontSizeDefault,
                       onReset: settings.resetTerminalFontSize,
                       control: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           SizedBox(
-                            width: 140,
+                            width: 110,
                             child: Slider(
                               value: settings.terminalFontSize.toDouble(),
                               min: minTerminalFontSize.toDouble(),
                               max: maxTerminalFontSize.toDouble(),
                               divisions:
                                   maxTerminalFontSize - minTerminalFontSize,
-                              label: '${settings.terminalFontSize}',
+                              semanticLabel: '终端字号',
                               onChanged: (value) =>
                                   settings.setTerminalFontSize(value.round()),
                             ),
@@ -155,8 +173,8 @@ class _SettingsBody extends StatelessWidget {
                             child: Text(
                               '${settings.terminalFontSize}',
                               textAlign: TextAlign.end,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                              style: theme.typography.small.copyWith(
+                                color: theme.mutedForeground,
                               ),
                             ),
                           ),
@@ -164,33 +182,44 @@ class _SettingsBody extends StatelessWidget {
                       ),
                     ),
                     _PreferenceTile(
+                      icon: VeltrixIcons.logOut,
                       title: '自动退出',
                       subtitle: '关闭最后一个终端后自动退出应用。',
                       modified: !settings.isQuitWhenLastClosedDefault,
                       onReset: settings.resetQuitWhenLastClosed,
+                      onPressed: () => settings.setQuitWhenLastClosed(
+                        !settings.quitWhenLastClosed,
+                      ),
                       control: Switch(
                         value: settings.quitWhenLastClosed,
                         onChanged: settings.setQuitWhenLastClosed,
+                        semanticLabel: '自动退出',
                       ),
                     ),
                     _PreferenceTile(
+                      icon: VeltrixIcons.folderOpen,
                       title: '系统右键菜单',
                       subtitle: openFromContextMenuDescription,
                       modified: !settings.isOpenFromContextMenuDefault,
                       onReset: settings.resetOpenFromContextMenu,
+                      onPressed: () => settings.setOpenFromContextMenu(
+                        !settings.openFromContextMenu,
+                      ),
                       control: Switch(
                         value: settings.openFromContextMenu,
                         onChanged: settings.setOpenFromContextMenu,
+                        semanticLabel: '系统右键菜单',
                       ),
                     ),
                     if (Platform.isMacOS && settings.openFromContextMenu)
                       const _ContextMenuExtensionPanel(),
-                    const Divider(height: 1, indent: 20, endIndent: 20),
+                    const Divider(),
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Column(
                         children: [
-                          TextButton(
+                          Button(
+                            variant: ButtonVariant.ghost,
                             onPressed: () => unawaited(
                               checkForUpdates(
                                 navigator: Navigator.of(
@@ -202,12 +231,14 @@ class _SettingsBody extends StatelessWidget {
                             ),
                             child: const Text('检查更新'),
                           ),
-                          TextButton(
+                          Button(
+                            variant: ButtonVariant.ghost,
                             onPressed: () =>
                                 unawaited(_runImageRenderTest(context)),
                             child: const Text('图片渲染测试'),
                           ),
-                          TextButton(
+                          Button(
+                            variant: ButtonVariant.ghost,
                             onPressed: () => unawaited(openAppAbout(context)),
                             child: const Text('关于 t'),
                           ),
@@ -286,7 +317,7 @@ class _ContextMenuExtensionPanelState extends State<_ContextMenuExtensionPanel>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = VeltrixTheme.of(context);
     final status = _checking
         ? '正在检查权限…'
         : switch (_enabled) {
@@ -299,22 +330,27 @@ class _ContextMenuExtensionPanelState extends State<_ContextMenuExtensionPanel>
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             status,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+            style: theme.typography.small.copyWith(
+              color: theme.mutedForeground,
             ),
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              OutlinedButton(
+              Button(
+                variant: ButtonVariant.outline,
+                size: ButtonSize.sm,
                 onPressed: _checking ? null : () => unawaited(_refresh()),
                 child: const Text('刷新权限'),
               ),
               const SizedBox(width: 8),
-              FilledButton(
+              Button(
+                variant: ButtonVariant.primary,
+                size: ButtonSize.sm,
                 onPressed: () => unawaited(_openSettings()),
                 child: const Text('前往设置'),
               ),
@@ -345,30 +381,39 @@ Future<void> _runImageRenderTest(BuildContext context) async {
 
 /// 自动 / 暗色 / 亮色三段选择器；两个深浅设置共用。
 Widget _themeModeControl(ThemeMode value, ValueChanged<ThemeMode> onChanged) {
-  return CupertinoSlidingSegmentedControl<ThemeMode>(
-    groupValue: value,
-    onValueChanged: (next) {
-      if (next != null) onChanged(next);
-    },
-    children: {
+  return ToggleButtons<ThemeMode>(
+    items: [
       for (final mode in ThemeMode.values)
-        mode: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Text(mode.label, style: const TextStyle(fontSize: 12)),
-        ),
+        ToggleButtonsItem<ThemeMode>(value: mode, label: Text(mode.label)),
+    ],
+    value: {value},
+    onChanged: (next) {
+      if (next.isNotEmpty) onChanged(next.first);
     },
+    type: ToggleButtonsType.single,
+    variant: ToggleVariant.standard,
+    size: ToggleSize.sm,
+    allowEmpty: false,
+    semanticLabel: '深色模式',
   );
 }
 
-/// 单个设置项：标题行右侧是恢复按钮与控件，下一行是简介。
+/// 单个设置项：图标 + 标题/简介在左，恢复按钮与控件在右。
+///
+/// 开关类设置通过 [onPressed] 让整行都可点击切换。
 class _PreferenceTile extends StatelessWidget {
   const _PreferenceTile({
+    required this.icon,
     required this.title,
     required this.subtitle,
     required this.modified,
     required this.onReset,
     required this.control,
+    this.onPressed,
   });
+
+  /// 左侧图标。
+  final VeltrixIcons icon;
 
   /// 设置项名称。
   final String title;
@@ -385,38 +430,38 @@ class _PreferenceTile extends StatelessWidget {
   /// 右侧控件。
   final Widget control;
 
+  /// 点击整行时调用；开关项用于切换状态。
+  final VoidCallback? onPressed;
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 12, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
-              if (modified)
-                IconButton(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        variant: ListTileVariant.outline,
+        leading: IconTile(icon: VeltrixIcon(icon, size: 18)),
+        title: Text(title),
+        description: Text(subtitle),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (modified)
+              Tooltip(
+                message: '恢复默认',
+                child: Button.icon(
+                  variant: ButtonVariant.ghost,
+                  size: ButtonSize.iconSm,
+                  icon: const VeltrixIcon(VeltrixIcons.rotateCcw, size: 16),
+                  semanticLabel: '恢复默认',
                   onPressed: onReset,
-                  icon: const Icon(Icons.settings_backup_restore, size: 18),
-                  tooltip: '恢复默认',
-                  visualDensity: VisualDensity.compact,
-                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-              control,
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 2, right: 8),
-            child: Text(
-              subtitle,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
               ),
-            ),
-          ),
-        ],
+            const SizedBox(width: 4),
+            control,
+          ],
+        ),
+        onPressed: onPressed,
+        semanticLabel: title,
       ),
     );
   }

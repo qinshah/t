@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:ui' show AppExitType;
 
-import 'package:flutter/material.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart'
+    show DefaultMaterialLocalizations, Localizations;
 import 'package:flutter/services.dart';
-import 'package:panes/panes.dart';
+import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
+import 'package:veltrix_ui/veltrix_ui.dart';
 
 import 'context_menu_integration.dart';
+import 'features/settings/models/setting.dart';
 import 'features/settings/providers/settings_provider.dart';
 import 'features/terminal/providers/terminal_tabs_provider.dart';
 import 'features/terminal/screens/terminal_screen.dart';
@@ -20,7 +24,7 @@ bool _startupUpdateChecked = false;
 
 /// 应用根组件。
 ///
-/// 终端区域由 ghostty_dart_flutter 自绘，其余界面使用 Material 组件。
+/// 终端区域由 ghostty_dart_flutter 自绘，其余可见界面使用 veltrix_ui 组件。
 class TerminalApp extends StatefulWidget {
   const TerminalApp({
     super.key,
@@ -45,7 +49,7 @@ class TerminalApp extends StatefulWidget {
   State<TerminalApp> createState() => _TerminalAppState();
 }
 
-class _TerminalAppState extends State<TerminalApp> {
+class _TerminalAppState extends State<TerminalApp> with WidgetsBindingObserver {
   late final SettingsProvider _settings;
   late final TerminalTabsProvider _tabs;
   late final GlobalKey<NavigatorState> _navigatorKey;
@@ -54,6 +58,7 @@ class _TerminalAppState extends State<TerminalApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _settings = context.read<SettingsProvider>();
     _navigatorKey = widget.navigatorKey ?? rootNavigatorKey;
     _ownsTabs = widget.tabs == null;
@@ -76,9 +81,8 @@ class _TerminalAppState extends State<TerminalApp> {
     if (_ownsTabs) {
       unawaited(
         bindOsContextMenuHandler(
-          (workingDirectory) => _tabs.createTab(
-            workingDirectory: workingDirectory,
-          ),
+          (workingDirectory) =>
+              _tabs.createTab(workingDirectory: workingDirectory),
         ),
       );
     }
@@ -103,8 +107,15 @@ class _TerminalAppState extends State<TerminalApp> {
       WidgetsBinding.instance.platformDispatcher.platformBrightness,
   };
 
+  /// 系统深浅色变化时，自动模式需要重建界面主题。
+  @override
+  void didChangePlatformBrightness() {
+    if (_settings.themeMode == ThemeMode.system && mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     // 字号是延迟写入的，退出前补一次，避免丢掉最后几秒内的调整。
     unawaited(_settings.flushTerminalFontSize());
     if (_ownsTabs) _tabs.dispose();
@@ -115,16 +126,21 @@ class _TerminalAppState extends State<TerminalApp> {
   Widget build(BuildContext context) {
     return Consumer<SettingsProvider>(
       builder: (context, settings, _) {
-        // provider 放在 MaterialApp 之上，设置等覆盖层路由也能拿到标签状态。
+        // provider 放在 VeltrixApp 之上，设置等覆盖层路由也能拿到标签状态。
         return ChangeNotifierProvider<TerminalTabsProvider>.value(
           value: _tabs,
-          child: MaterialApp(
+          child: VeltrixApp(
             title: 't',
             navigatorKey: _navigatorKey,
             debugShowCheckedModeBanner: false,
-            theme: _buildTheme(Brightness.light),
-            darkTheme: _buildTheme(Brightness.dark),
-            themeMode: settings.themeMode,
+            theme: _buildTheme(_resolvedBrightness()),
+            // SelectableText / SelectionArea 依赖 Material 的本地化来显示
+            // 复制菜单；界面其余部分仍使用 Veltrix 组件。
+            builder: (context, child) => Localizations.override(
+              context: context,
+              delegates: const [DefaultMaterialLocalizations.delegate],
+              child: child,
+            ),
             home: TerminalScreen(createInitialTab: widget.createInitialTab),
           ),
         );
@@ -133,26 +149,10 @@ class _TerminalAppState extends State<TerminalApp> {
   }
 }
 
-ThemeData _buildTheme(Brightness brightness) {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF2DD4BF),
-    brightness: brightness,
-  );
-  final dark = brightness == Brightness.dark;
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: dark
-        ? const Color(0xFF0E1116)
-        : const Color(0xFFF5F6F8),
-    // 侧边栏分隔条跟随主题，避免浅色模式下还是一条深色线。
-    extensions: [
-      PaneThemeData(
-        resizerColor: scheme.outlineVariant.withValues(alpha: 0.55),
-        resizerHoverColor: scheme.primary,
-        resizerFocusedColor: scheme.primary,
-        resizerThickness: 1,
-      ),
-    ],
-  );
+VeltrixThemeData _buildTheme(Brightness brightness) {
+  final primary = VeltrixColor.solid(const Color(0xFF2DD4BF));
+  return switch (brightness) {
+    Brightness.dark => VeltrixThemeData.dark(primary: primary),
+    Brightness.light => VeltrixThemeData.light(primary: primary),
+  };
 }

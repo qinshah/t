@@ -1,7 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' show SelectableText;
+import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:veltrix_ui/veltrix_ui.dart';
 
 import '../models/update_info.dart';
 import '../services/update_service.dart';
@@ -58,10 +61,10 @@ Future<void> _showUpdateDialog(
   if (_dialogOpen) return Future<void>.value();
   _dialogOpen = true;
   final url = result.downloadUrl ?? result.releaseUrl;
+  final theme = VeltrixTheme.of(navigator.overlay!.context);
   return navigator
       .push<void>(
         DialogRoute<void>(
-          context: navigator.overlay!.context,
           builder: (context) => _UpdateDialog(
             result: result,
             onDownload: () {
@@ -69,6 +72,8 @@ Future<void> _showUpdateDialog(
               unawaited(_openInBrowser(navigator, url));
             },
           ),
+          barrierColor: theme.barrierColor,
+          barrierBlur: theme.barrierBlur,
         ),
       )
       .whenComplete(() => _dialogOpen = false);
@@ -81,36 +86,29 @@ Future<void> _openInBrowser(NavigatorState navigator, String url) async {
       Uri.parse(url),
       mode: LaunchMode.externalApplication,
     );
-    if (!opened) _showMessage(navigator, '打开下载链接失败');
+    if (!opened) unawaited(_showNotice(navigator, '打开下载链接失败'));
   } catch (error) {
     debugPrint('打开下载链接失败: $error');
-    _showMessage(navigator, '打开下载链接失败');
+    unawaited(_showNotice(navigator, '打开下载链接失败'));
   }
-}
-
-/// 顶部提示；拿不到 ScaffoldMessenger 时静默放弃。
-void _showMessage(NavigatorState navigator, String message) {
-  ScaffoldMessenger.maybeOf(navigator.context)
-      ?.showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// 手动检查的结果提示。
 ///
-/// 用 [DialogRoute] 而不是 SnackBar：设置对话框是覆盖层，SnackBar 会被它
-/// 挡住（窄屏对话框铺满窗口时完全不可见）。
+/// 用对话框而不是底部提示：设置对话框是覆盖层，底部提示会被它挡住
+/// （窄屏对话框铺满窗口时完全不可见）。
 Future<void> _showNotice(NavigatorState navigator, String message) {
+  final theme = VeltrixTheme.of(navigator.overlay!.context);
   return navigator.push<void>(
     DialogRoute<void>(
-      context: navigator.overlay!.context,
       builder: (context) => AlertDialog(
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('确定'),
-          ),
-        ],
+        title: const Text('提示'),
+        content: SelectableText(message),
+        actions: [AlertDialogAction(child: const Text('确定'))],
       ),
+      barrierColor: theme.barrierColor,
+      barrierBlur: theme.barrierBlur,
+      barrierDismissible: false,
     ),
   );
 }
@@ -123,59 +121,28 @@ class _UpdateDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = VeltrixTheme.of(context);
     return Dialog(
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420, maxHeight: 520),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '发现新版本 ${result.latestTag}',
-                style: theme.textTheme.titleLarge,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '当前版本 ${result.currentVersion}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              if (result.notes.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 260),
-                  child: SingleChildScrollView(
-                    child: SelectableText(
-                      result.notes,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('稍后'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: onDownload,
-                    child: Text(result.downloadUrl == null ? '打开发布页' : '下载更新'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+      maxWidth: 420,
+      title: Text('发现新版本 ${result.latestTag}'),
+      description: Text('当前版本 ${result.currentVersion}'),
+      actions: [
+        DialogClose(variant: ButtonVariant.ghost, child: const Text('稍后')),
+        Button(
+          variant: ButtonVariant.primary,
+          onPressed: onDownload,
+          child: Text(result.downloadUrl == null ? '打开发布页' : '下载更新'),
         ),
-      ),
+      ],
+      child: result.notes.isEmpty
+          ? null
+          : ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: SelectableText(
+                result.notes,
+                style: theme.typography.small,
+              ),
+            ),
     );
   }
 }

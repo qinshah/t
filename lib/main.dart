@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:ghostty_dart/ghostty_dart.dart' show setVtPngDecoder;
 import 'package:ghostty_dart_flutter/ghostty_dart_flutter.dart'
     show decodeVtPng;

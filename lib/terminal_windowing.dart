@@ -6,8 +6,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitType;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/src/widgets/_window.dart';
 import 'package:provider/provider.dart';
 
@@ -67,9 +67,8 @@ class _TerminalWindowsState extends State<TerminalWindows> {
     );
     unawaited(
       bindOsContextMenuHandler(
-        (workingDirectory) => manager.openTab(
-          workingDirectory: workingDirectory,
-        ),
+        (workingDirectory) =>
+            manager.openTab(workingDirectory: workingDirectory),
       ),
     );
   }

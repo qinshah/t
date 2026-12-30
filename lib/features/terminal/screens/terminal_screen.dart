@@ -1,8 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:panes/panes.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' show SelectableText;
+import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
+import 'package:veltrix_ui/veltrix_ui.dart';
 
 import '../../../app_breakpoints.dart';
 import '../../../terminal_windowing.dart';
@@ -23,8 +25,8 @@ const double _sidebarMaxWidth = 420;
 
 /// 多终端工作区。
 ///
-/// 宽屏时标签列表常驻左侧，且可以通过分隔条拖动调宽；窄屏时收进 AppBar
-/// 的抽屉。两种布局共享同一份标签状态，切换窗口宽度不会中断任何终端会话。
+/// 宽屏时标签列表常驻左侧，且可以通过分隔条拖动调宽；窄屏时收进顶部的
+/// 抽屉入口。两种布局共享同一份标签状态，切换窗口宽度不会中断任何终端会话。
 class TerminalScreen extends StatefulWidget {
   /// 创建终端工作区。
   const TerminalScreen({super.key, this.createInitialTab = true});
@@ -39,8 +41,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
   late final SettingsProvider _settings;
   late final TerminalTabsProvider _provider;
 
-  /// 宽屏侧边栏与内容区的分栏控制器；窄屏时不渲染但保留宽度状态。
-  late final PaneController _panes;
+  /// 宽屏侧边栏宽度；窄屏时不渲染，但保留状态供跨断点切换后沿用。
+  double _sidebarWidth = _sidebarInitialWidth;
 
   /// 当前应用主题的实际亮度；`随颜色` 时终端据此选深浅。
   Brightness _appBrightness =
@@ -52,17 +54,6 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _settings = context.read<SettingsProvider>();
     // 标签状态由应用层持有，设置等覆盖层也能访问。
     _provider = context.read<TerminalTabsProvider>();
-    _panes = PaneController(
-      entries: [
-        PaneEntry(
-          id: 'sidebar',
-          initialSize: PaneSize.pixel(_sidebarInitialWidth),
-          minSize: PaneSize.pixel(_sidebarMinWidth),
-          maxSize: PaneSize.pixel(_sidebarMaxWidth),
-        ),
-        PaneEntry(id: 'content', initialSize: PaneSize.fraction(1)),
-      ],
-    );
     _settings.addListener(_syncTerminalTheme);
     // 启动即创建首个标签；焦点由 provider 在标签建好后授予。
     // createTab 开头会同步 notifyListeners，initState 仍处于 build 阶段，
@@ -78,15 +69,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // 跟随的是应用主题解析后的深浅色，而不是裸的系统亮度：
-    // 颜色模式为深/浅时，MaterialApp 的实际主题就是对应的亮度。
-    _appBrightness = Theme.of(context).brightness;
+    // 颜色模式为深/浅时，VeltrixTheme 的实际主题就是对应的亮度。
+    _appBrightness = VeltrixTheme.of(context).brightness;
     _syncTerminalTheme();
   }
 
   @override
   void dispose() {
     _settings.removeListener(_syncTerminalTheme);
-    _panes.dispose();
     super.dispose();
   }
 
@@ -120,54 +110,152 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   /// 宽屏与抽屉共用的同一个侧边栏实例配置。
-  Widget _buildSidebar() {
+  Widget _buildSidebar({bool inDrawer = false}) {
     return TerminalSidebar(
       provider: _provider,
       onTabSelected: _provider.selectTab,
       onOpenSettings: _openSettings,
+      inDrawer: inDrawer,
     );
   }
 
   Widget _buildWide(BuildContext context) {
-    return Scaffold(
-      body: MultiPane(
-        direction: Axis.horizontal,
-        controller: _panes,
-        paneBuilder: (context, id, animationProgress) => switch (id) {
-          'sidebar' => _buildSidebar(),
-          _ => _Workspace(provider: _provider),
+    final theme = VeltrixTheme.of(context);
+    return ColoredBox(
+      color: theme.background,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final minFraction = (_sidebarMinWidth / width).clamp(0.0, 0.9);
+          final maxFraction = (_sidebarMaxWidth / width).clamp(
+            minFraction,
+            0.9,
+          );
+          final initialFraction = (_sidebarWidth / width).clamp(
+            minFraction,
+            maxFraction,
+          );
+          return ResizablePanelGroup(
+            onLayout: (sizes) {
+              if (sizes.isEmpty) return;
+              _sidebarWidth = (sizes.first * width).clamp(
+                _sidebarMinWidth,
+                _sidebarMaxWidth,
+              );
+            },
+            children: [
+              ResizablePanel(
+                defaultSize: initialFraction,
+                minSize: minFraction,
+                maxSize: maxFraction,
+                child: _buildSidebar(),
+              ),
+              const ResizableHandle(withHandle: true),
+              ResizablePanel(child: _Workspace(provider: _provider)),
+            ],
+          );
         },
       ),
     );
   }
 
   Widget _buildNarrow(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_provider.activeTab?.title ?? '终端'),
-        actions: [
-          if (supportsMultipleWindows)
-            IconButton(
-              onPressed: () =>
-                  TerminalWindowScope.maybeOf(context)?.window.manager
-                      .createWindow(),
-              icon: const Icon(Icons.add_box_outlined),
-              tooltip: '新建窗口',
+    final theme = VeltrixTheme.of(context);
+    final title = _provider.activeTab?.title ?? '终端';
+    return ColoredBox(
+      color: theme.background,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.surface.fill,
+                border: Border(bottom: BorderSide(color: theme.border)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  children: [
+                    _HeaderIconButton(
+                      icon: VeltrixIcons.menu,
+                      tooltip: '打开侧边栏',
+                      onPressed: () => unawaited(
+                        showSheet<void>(
+                          context: context,
+                          side: VeltrixSide.left,
+                          size: _sidebarInitialWidth,
+                          builder: (_) => _buildSidebar(inDrawer: true),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.h4,
+                      ),
+                    ),
+                    if (supportsMultipleWindows)
+                      _HeaderIconButton(
+                        icon: VeltrixIcons.circlePlus,
+                        tooltip: '新建窗口',
+                        onPressed: () =>
+                            TerminalWindowScope.maybeOf(context)?.window.manager
+                                .createWindow(),
+                      ),
+                    _HeaderIconButton(
+                      icon: VeltrixIcons.plus,
+                      tooltip: '新建终端',
+                      loading: _provider.isCreating,
+                      onPressed: _createTab,
+                    ),
+                    _HeaderIconButton(
+                      icon: VeltrixIcons.settings,
+                      tooltip: '设置',
+                      onPressed: _openSettings,
+                    ),
+                  ],
+                ),
+              ),
             ),
-          IconButton(
-            onPressed: _provider.isCreating ? null : _createTab,
-            icon: const Icon(Icons.add),
-            tooltip: '新建终端',
-          ),
-          IconButton(
-            onPressed: _openSettings,
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: '设置',
-          ),
-        ],
+            Expanded(child: _Workspace(provider: _provider)),
+          ],
+        ),
       ),
-      drawer: Drawer(width: _sidebarInitialWidth, child: _buildSidebar()),
-      body: _Workspace(provider: _provider),
+    );
+  }
+}
+
+/// 窄屏顶部栏的小图标按钮。
+class _HeaderIconButton extends StatelessWidget {
+  const _HeaderIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.loading = false,
+  });
+
+  final VeltrixIcons icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Button.icon(
+        variant: ButtonVariant.ghost,
+        size: ButtonSize.icon,
+        icon: VeltrixIcon(icon, size: 18),
+        semanticLabel: tooltip,
+        loading: loading,
+        onPressed: onPressed,
+      ),
     );
   }
 }
@@ -214,12 +302,16 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final theme = VeltrixTheme.of(context);
     final error = provider.lastError;
+    final errorColor = theme.soft(
+      theme.destructive,
+      bordered: false,
+      contrast: 5,
+    );
 
     return ColoredBox(
-      color: theme.scaffoldBackgroundColor,
+      color: theme.background,
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -228,36 +320,41 @@ class _EmptyState extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.terminal, size: 48, color: scheme.onSurfaceVariant),
+                VeltrixIcon(
+                  VeltrixIcons.terminal,
+                  size: 48,
+                  color: theme.mutedForeground,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   error == null ? '没有打开的终端' : '终端引擎启动失败',
-                  style: theme.textTheme.titleMedium,
+                  style: theme.typography.h4,
                 ),
                 if (error != null) ...[
                   const SizedBox(height: 12),
-                  Container(
+                  SizedBox(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: scheme.errorContainer.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: SelectableText(
-                      '$error',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.error,
+                    child: VeltrixSurface(
+                      color: errorColor,
+                      borderRadius: 8,
+                      padding: const EdgeInsets.all(12),
+                      child: SelectableText(
+                        '$error',
+                        style: theme.typography.small.copyWith(
+                          color: errorColor.on,
+                        ),
                       ),
                     ),
                   ),
                 ],
                 const SizedBox(height: 20),
-                FilledButton.icon(
+                Button(
+                  variant: ButtonVariant.primary,
+                  leading: const VeltrixIcon(VeltrixIcons.plus),
                   onPressed: provider.isCreating
                       ? null
                       : () => unawaited(provider.createTab()),
-                  icon: const Icon(Icons.add),
-                  label: const Text('新建终端'),
+                  child: const Text('新建终端'),
                 ),
               ],
             ),

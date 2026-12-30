@@ -10,7 +10,6 @@ dependencies:
   device_info_plus: ^13.3.0
   flutter:
     sdk: flutter
-  flutter_context_menu: ^0.4.2
   flutter_pty_new:
     path: third/flutter_pty_new
   ghostty_dart: any
@@ -20,7 +19,6 @@ dependencies:
   os_context_menu:
     path: third/os_context_menu
   package_info_plus: ^10.2.2
-  panes: ^1.6.0
   # 鸿蒙适配 fork：官方 path_provider 没有 ohos 实现，读取偏好会抛
   # MissingPluginException，导致设置无法落盘。
   path_provider:
@@ -37,6 +35,7 @@ dependencies:
       url: https://gitcode.com/CPF-Flutter/flutter_packages
       path: packages/url_launcher/url_launcher_ohos
       ref: br_url_launcher-v6.3.2_ohos_dev
+  veltrix_ui: ^0.14.0
 
 # ghostty_dart_flutter 的托管约束指向 pub.dev 上的 ghostty_dart，
 # 这里统一覆盖到同一个子模块，避免两份不同版本的引擎。
