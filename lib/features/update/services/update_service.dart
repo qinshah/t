@@ -105,13 +105,30 @@ class UpdateService {
       return _findUrl(assets, (name) => name.endsWith('.apk'));
     }
 
+    // Windows 优先安装包 exe，旧 Release 只有 zip 时回退便携包。
+    if (target == TargetPlatform.windows) {
+      return _findUrl(
+            assets,
+            (name) => name.endsWith('.exe') && name.contains('windows'),
+          ) ??
+          _findUrl(
+            assets,
+            (name) => name.endsWith('.zip') && name.contains('windows'),
+          );
+    }
+    // macOS 优先 dmg，旧 Release 只有 zip 时回退。
+    if (target == TargetPlatform.macOS) {
+      return _findUrl(
+            assets,
+            (name) => name.endsWith('.dmg') && name.contains('macos'),
+          ) ??
+          _findUrl(
+            assets,
+            (name) => name.endsWith('.zip') && name.contains('macos'),
+          );
+    }
+
     final matches = switch (target) {
-      TargetPlatform.windows => (
-        String name,
-      ) => name.endsWith('.zip') && name.contains('windows'),
-      TargetPlatform.macOS => (
-        String name,
-      ) => name.endsWith('.zip') && name.contains('macos'),
       TargetPlatform.linux => (
         String name,
       ) => name.endsWith('.zip') && name.contains('linux'),

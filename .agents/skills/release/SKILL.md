@@ -108,16 +108,24 @@ gh run watch <id> --repo qinshah/t --exit-status
 gh run view <id> --repo qinshah/t --log-failed   # 失败时
 ```
 
-构建 job：`android`（按 ABI 拆分的 APK）、`windows`（zip）、`macos`（zip），
-三者都成功后 `release` job 创建草稿。产物命名（应用内按此匹配平台与 ABI，
-不要随意改名）：
+构建 job：`android`（按 ABI 拆分的 APK）、`windows`（安装包 exe + 便携
+zip）、`macos`（dmg），三者都成功后 `release` job 创建草稿。产物命名（应用内
+按此匹配平台与 ABI，不要随意改名）：
 
 ```
 t-v0.2.0-android-arm64-v8a.apk
 t-v0.2.0-android-x86_64.apk
+t-v0.2.0-windows.exe
 t-v0.2.0-windows.zip
-t-v0.2.0-macos.zip
+t-v0.2.0-macos.dmg
 ```
+
+- Windows 安装包由 `windows/packaging/inno/t.iss` 通过 Inno Setup 生成
+  （未签名），同时保留 `build/windows/x64/runner/Release/` 的便携 zip。
+  `windows` job 需要 runner 上有 `ISCC.exe`，没有则 `choco install innosetup`。
+- macOS dmg 用 `ditto` 拷贝 `t.app`（保留 ad-hoc 签名）并附
+  `/Applications` 软链接，再用 `hdiutil` 生成压缩 dmg，未签名未公证。
+- 应用内检查更新优先匹配 `.exe` / `.dmg`，旧 Release 只有 `.zip` 时回退。
 
 Android 构建命令固定为：
 

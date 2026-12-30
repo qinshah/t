@@ -68,8 +68,16 @@ void main() {
         'browser_download_url': 'https://example.com/windows.zip',
       },
       {
+        'name': 't-v0.2.0-windows.exe',
+        'browser_download_url': 'https://example.com/windows.exe',
+      },
+      {
         'name': 't-v0.2.0-macos.zip',
         'browser_download_url': 'https://example.com/macos.zip',
+      },
+      {
+        'name': 't-v0.2.0-macos.dmg',
+        'browser_download_url': 'https://example.com/macos.dmg',
       },
       {
         'name': 't-v0.2.0-linux.zip',
@@ -131,18 +139,45 @@ void main() {
       );
     });
 
-    test('桌面平台按文件名关键字选 zip', () {
+    test('桌面平台优先选 exe / dmg，不受资产顺序影响', () {
       expect(
         UpdateService.pickDownloadUrl(assets, platform: TargetPlatform.macOS),
-        'https://example.com/macos.zip',
+        'https://example.com/macos.dmg',
       );
       expect(
         UpdateService.pickDownloadUrl(assets, platform: TargetPlatform.windows),
-        'https://example.com/windows.zip',
+        'https://example.com/windows.exe',
       );
       expect(
         UpdateService.pickDownloadUrl(assets, platform: TargetPlatform.linux),
         'https://example.com/linux.zip',
+      );
+    });
+
+    test('旧 Release 只有 zip 时桌面平台回退 zip', () {
+      const legacyAssets = [
+        {
+          'name': 't-v0.2.0-windows.zip',
+          'browser_download_url': 'https://example.com/windows.zip',
+        },
+        {
+          'name': 't-v0.2.0-macos.zip',
+          'browser_download_url': 'https://example.com/macos.zip',
+        },
+      ];
+      expect(
+        UpdateService.pickDownloadUrl(
+          legacyAssets,
+          platform: TargetPlatform.macOS,
+        ),
+        'https://example.com/macos.zip',
+      );
+      expect(
+        UpdateService.pickDownloadUrl(
+          legacyAssets,
+          platform: TargetPlatform.windows,
+        ),
+        'https://example.com/windows.zip',
       );
     });
 

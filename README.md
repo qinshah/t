@@ -62,13 +62,19 @@ flutter build macos      # 生产构建
   当前平台的安装包，没有匹配资产时打开 Release 页面。
 - 发版：修改 `pubspec.yaml` 的 `version` → 提交 → 打 `vX.Y.Z` tag → 推送。
   [release.yml](.github/workflows/release.yml) 会构建 Android APK、Windows
-  zip、macOS zip 并创建草稿 Release。Windows/macOS 用 oh fork 3.50 编译
+  安装包 exe（同时保留便携 zip）和 macOS dmg，并创建草稿 Release。产物命名：
+  `t-vX.Y.Z-android-<abi>.apk`、`t-vX.Y.Z-windows.exe`、
+  `t-vX.Y.Z-windows.zip`、`t-vX.Y.Z-macos.dmg`。Windows/macOS 用 oh fork 3.50 编译
   （官方 3.50 虽有 windowing API，但桌面端多窗口目前只有 fork 能正常启用），
   构建前执行 `flutter config --enable-windowing`；Android 用官方 3.50.1
   （fork 的 Android AOT 会崩）。换 SDK 分支时要本地先验证
   `flutter build macos --release`。Android 使用
   `--split-per-abi --target-platform android-arm64,android-x64`，只产出
   `arm64-v8a` 与 `x86_64` 两个安装包，应用按设备 ABI 选择下载。
+- 桌面产物未签名：Windows 安装包首次运行会被 SmartScreen 拦截（点「更多信息 →
+  仍要运行」）；macOS dmg 为 ad-hoc 签名未公证，首次打开需在「系统设置 →
+  隐私与安全性」点「仍要打开」，或执行
+  `xattr -dr com.apple.quarantine /Applications/t.app`。
 - tag 必须与 pubspec 版本一致（CI 的 `prepare` job 会校验）；草稿 Release
   转为正式版后应用才能检查到：
   `gh release edit vX.Y.Z --draft=false --latest`。

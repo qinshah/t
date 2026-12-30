@@ -358,9 +358,13 @@ dart pub create -t package [package_name]
 - 启动检查在 `TerminalApp.initState` 的首帧回调；设置里的「检查更新」是手动
   入口。对话框必须用 `DialogRoute`，不能用 `showDialog`（macOS 会崩）。
 - 下载按平台匹配 Release 资产命名（Android 为
-  `t-vX.Y.Z-android-<abi>.apk`，`abi` 只有 `arm64-v8a` / `x86_64`；桌面为
-  `-windows.zip` / `-macos.zip`），用系统浏览器打开；没有匹配资产时打开
-  Release 页面。Android 通过 `device_info_plus` 读取设备 ABI。
+  `t-vX.Y.Z-android-<abi>.apk`，`abi` 只有 `arm64-v8a` / `x86_64`；Windows
+  优先 `t-vX.Y.Z-windows.exe`（Inno Setup 安装包），旧 Release 回退
+  `t-vX.Y.Z-windows.zip`；macOS 优先 `t-vX.Y.Z-macos.dmg`，旧 Release 回退
+  `t-vX.Y.Z-macos.zip`），用系统浏览器打开；没有匹配资产时打开 Release 页面。
+  Android 通过 `device_info_plus` 读取设备 ABI。桌面产物未签名：Windows
+  首次运行安装包会被 SmartScreen 拦截，macOS 首次打开需在系统设置放行或执行
+  `xattr -dr com.apple.quarantine /Applications/t.app`。
 - Android 构建固定
   `flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64`，
   只产出 `arm64-v8a` / `x86_64`。**不要配 `ndk.abiFilters`**：它会与

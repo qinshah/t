@@ -34,8 +34,8 @@ description: t 项目（Flutter）的应用内检查更新功能：启动时静�
   - Android：按 `device_info_plus` 读到的 `supportedAbis` 匹配
     `.apk` 文件名中的 `arm64-v8a` / `x86_64`；旧 Release 没有拆分时退回
     第一个 `.apk`
-  - macOS：`.zip` 且文件名含 `macos`
-  - Windows：`.zip` 且文件名含 `windows`
+  - macOS：优先 `.dmg` 且文件名含 `macos`，旧 Release 回退 `.zip`
+  - Windows：优先 `.exe`（安装包）且文件名含 `windows`，旧 Release 回退 `.zip`
   - Linux：`.zip` 且文件名含 `linux`
   - 没有匹配资产时打开 Release 页面。
 - 并发保护：`_checking` 防止启动检查与手动检查重复请求；`_dialogOpen`
@@ -50,7 +50,9 @@ description: t 项目（Flutter）的应用内检查更新功能：启动时静�
 - 换仓库只改 `UpdateService.repository`。
 - 修改 Release 产物命名时同步更新 `pickDownloadUrl` 与
   [release skill](../release/SKILL.md) 的命名约定；Android 产物是
-  `t-vX.Y.Z-android-<abi>.apk`，`abi` 只有 `arm64-v8a` / `x86_64`。
+  `t-vX.Y.Z-android-<abi>.apk`，`abi` 只有 `arm64-v8a` / `x86_64`；
+  Windows 是 `t-vX.Y.Z-windows.exe`（安装包）与 `t-vX.Y.Z-windows.zip`
+  （便携版），macOS 是 `t-vX.Y.Z-macos.dmg`。
 - Android release 清单必须声明 `android.permission.INTERNET`，否则正式包
   无法请求 GitHub API（debug/profile 清单自带，但 release 不会合并进来）。
 - GitHub API 需要 `User-Agent` 请求头，接口限流 60 次/小时/IP；不要把检查
