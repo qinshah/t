@@ -38,6 +38,7 @@ enum SettingEnum {
   themeColor('主题色', category: SettingCategory.appearance),
   terminalThemeMode('终端深色模式', category: SettingCategory.terminal),
   terminalFontSize('终端字号', category: SettingCategory.terminal),
+  persistTerminalTabs('保存终端列表', category: SettingCategory.terminal),
   quitWhenLastClosed('自动退出', category: SettingCategory.terminal),
   openFromContextMenu('系统右键菜单', category: SettingCategory.terminal);
 
@@ -126,6 +127,12 @@ class Setting<Value, Data> {
     defValue: defaultTerminalFontSize,
     // JSON 里的整数可能被解码成 double，统一取整再使用。
     deCoder: (value) => value.round(),
+  );
+
+  /// 是否保存终端列表（窗口、标签、名称与当前目录）并在下次启动恢复。
+  static final persistTerminalTabs = Setting<bool, bool>._(
+    SettingEnum.persistTerminalTabs,
+    defValue: true,
   );
 
   /// 关闭最后一个终端后是否退出应用。

@@ -293,7 +293,8 @@ dart pub create -t package [package_name]
 - 持久化 JSON 只存基本类型（`String` / `bool` / `num`），key 是
   `SettingEnum.name`；复杂值用 `enCoder` / `deCoder` 转换，不要存序列化
   对象或颜色值。当前有 `themeMode`、`themeColor`、`terminalThemeMode`、
-  `terminalFontSize`、`quitWhenLastClosed`、`openFromContextMenu` 六项。
+  `terminalFontSize`、`persistTerminalTabs`、`quitWhenLastClosed`、
+  `openFromContextMenu` 七项。
 - 新增配置项必须：
   1. 在 `SettingEnum` 增加名称与标题；
   2. 增加 `Setting` 静态实例并给 `defValue`；
@@ -323,6 +324,22 @@ dart pub create -t package [package_name]
   从终端同一色板派生。
 - `themeColor` 持久化在 `preferences.json` 的 `themeColor` 字段，值为
   `"solarized"`；默认值不落盘（`Setting.set` 删除存储项）。
+- 终端列表持久化由 `persistTerminalTabs` 控制，默认开启；开启时写入应用支持
+  目录的 `terminals.json`（不与 `preferences.json` 混放），按窗口保存标签
+  顺序、活动标签、id、展示名/是否自定义名与当前目录，启动时恢复。结构变化
+  （增删/重排/移动/重命名/选标签）短防抖，目录变化长防抖，退出前
+  `TerminalWorkspacePersistence.flush()` 落盘；关闭开关会清空存档并停止写入。
+  恢复时目录必须仍存在，否则回退默认主目录；启动 id 会推进
+  `TerminalIdAllocator` 避免重号；窗口几何尺寸暂不持久化。
+- 当前目录来自 Shell 上报的 OSC 7（也兼容 OSC 9;9 / 1337）：`LocalPtySession`
+  监听 ghostty 的 `terminal.onPwdChanged` / `onReset`，解析在 `osc7_pwd.dart`；
+  `ShellIntegration` 在应用支持目录生成 zsh（`ZDOTDIR` 包装转发原配置）、
+  bash（`--rcfile` 转发 profile/bashrc 并包裹 `PROMPT_COMMAND`）、fish
+  （`--init-command`）启动钩子，不修改用户 dotfiles。Windows PowerShell、
+  Android sh、鸿蒙 root 通道不上报时回退启动目录。
+- 标签重命名：上下文菜单第一项是「重命名」，所有平台/单窗口都可用；点击后
+  侧边栏标签变成 `veltrix_ui` `TextField`，自动聚焦全选，Enter 或失去焦点
+  保存，Esc 取消，空名回退默认名；编辑期间禁用该行的 `Sortable` 拖拽。
 - 「自动退出」默认开启；关闭最后一个标签会调用
   `TerminalTabsProvider.onLastTabClosed` 并退出应用。
 - 界面深浅由 `SettingsProvider.themeMode` 与系统亮度解析后选择
@@ -348,7 +365,8 @@ dart pub create -t package [package_name]
   按 `quitWhenLastClosed` 决定（true 退出，false 保留空窗口）。
 - 「新建窗口」按钮建出的窗口默认带一个终端；窗口只剩一个标签时，
   右键菜单「移动到…→新窗口」禁用（否则只是换个窗口，没有意义），
-  移动到其它已有窗口仍可用。
+  移动到其它已有窗口仍可用。上下文菜单在没有 `supportsMultipleWindows`
+  的单窗口/移动端也保留（用于重命名），仅隐藏「移动到…」子菜单。
 
 ### 检查更新与发版
 

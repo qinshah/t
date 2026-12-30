@@ -14,6 +14,8 @@ import 'context_menu_integration.dart';
 import 'features/settings/models/setting.dart';
 import 'features/settings/providers/settings_provider.dart';
 import 'features/settings/services/settings_store.dart';
+import 'features/terminal/models/terminal_workspace_snapshot.dart';
+import 'features/terminal/services/terminal_session_store.dart';
 import 'terminal_windowing.dart';
 
 Future<void> main(List<String> args) async {
@@ -31,6 +33,15 @@ Future<void> main(List<String> args) async {
   // 避免首窗口先建默认终端、再追加一个目标目录的终端。
   final initialWorkingDirectory = await consumeColdStartDirectory(args);
 
+  // 终端列表持久化：关闭时顺手清理旧存档，开启时读取待恢复的窗口与标签。
+  final sessionStore = TerminalSessionStore();
+  TerminalWorkspaceSnapshot? restoredWorkspace;
+  if (Setting.persistTerminalTabs.get()) {
+    restoredWorkspace = await sessionStore.load();
+  } else {
+    await sessionStore.clear();
+  }
+
   // 系统文件管理器右键菜单：按偏好同步菜单项。
   await setupOsContextMenu(enabled: Setting.openFromContextMenu.get());
 
@@ -40,8 +51,16 @@ Future<void> main(List<String> args) async {
   final root = ChangeNotifierProvider<SettingsProvider>.value(
     value: SettingsProvider(),
     child: supportsMultipleWindows
-        ? TerminalWindows(initialWorkingDirectory: initialWorkingDirectory)
-        : TerminalApp(initialWorkingDirectory: initialWorkingDirectory),
+        ? TerminalWindows(
+            initialWorkingDirectory: initialWorkingDirectory,
+            restoredWorkspace: restoredWorkspace,
+            sessionStore: sessionStore,
+          )
+        : TerminalApp(
+            initialWorkingDirectory: initialWorkingDirectory,
+            restoredWorkspace: restoredWorkspace,
+            sessionStore: sessionStore,
+          ),
   );
   // 官方多窗口 API 要求 runWidget；单窗口平台保持原 runApp 入口。
   if (supportsMultipleWindows) {

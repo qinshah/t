@@ -188,7 +188,12 @@ void main() {
     await openDialog(tester);
     expect(settings.quitWhenLastClosed, isTrue);
 
-    await tester.tap(find.byType(Switch).first);
+    await tester.scrollUntilVisible(find.text('自动退出'), 200);
+    await tester.pumpAndSettle();
+    final quitSwitch = find.byWidgetPredicate(
+      (widget) => widget is Switch && widget.semanticLabel == '自动退出',
+    );
+    await tester.tap(quitSwitch);
     await tester.pumpAndSettle();
     expect(settings.quitWhenLastClosed, isFalse);
     expect(resetButton, findsOneWidget);
@@ -211,6 +216,24 @@ void main() {
     await tester.tap(find.text('自动退出'));
     await tester.pumpAndSettle();
     expect(settings.quitWhenLastClosed, isTrue);
+  });
+
+  testWidgets('保存终端列表开关默认开启，可关闭与恢复', (tester) async {
+    await tester.pumpWidget(host());
+    await openDialog(tester);
+    expect(settings.persistTerminalTabs, isTrue);
+
+    await tester.scrollUntilVisible(find.text('保存终端列表'), 200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存终端列表'));
+    await tester.pumpAndSettle();
+    expect(settings.persistTerminalTabs, isFalse);
+    expect(resetButton, findsOneWidget);
+
+    await tester.tap(resetButton);
+    await tester.pumpAndSettle();
+    expect(settings.persistTerminalTabs, isTrue);
+    expect(resetButton, findsNothing);
   });
 
   testWidgets('系统右键菜单开关默认开启，可关闭与恢复', (tester) async {

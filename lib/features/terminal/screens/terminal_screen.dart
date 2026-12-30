@@ -55,10 +55,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
     // 标签状态由应用层持有，设置等覆盖层也能访问。
     _provider = context.read<TerminalTabsProvider>();
     _settings.addListener(_syncTerminalTheme);
-    // 启动即创建首个标签；焦点由 provider 在标签建好后授予。
-    // createTab 开头会同步 notifyListeners，initState 仍处于 build 阶段，
-    // 直接调用会触发 markNeedsBuild during build，因此推迟到首帧之后。
-    if (widget.createInitialTab) {
+    // 有上次保存的标签时先恢复；否则启动即创建首个标签。焦点由 provider
+    // 在标签建好后授予。createTab/restoreTabs 都会同步 notifyListeners，
+    // initState 仍处于 build 阶段，因此推迟到首帧之后。
+    if (_provider.hasPendingRestore) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_provider.restoreTabs());
+      });
+    } else if (widget.createInitialTab) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(_provider.createTab());
       });

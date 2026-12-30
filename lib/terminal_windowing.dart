@@ -4,7 +4,7 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show AppExitType;
+import 'dart:ui' show AppExitResponse, AppExitType;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -14,7 +14,10 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'context_menu_integration.dart';
 import 'features/settings/providers/settings_provider.dart';
+import 'features/terminal/models/terminal_workspace_snapshot.dart';
 import 'features/terminal/providers/terminal_tabs_provider.dart';
+import 'features/terminal/services/terminal_session_store.dart';
+import 'features/terminal/services/terminal_workspace_persistence.dart';
 
 const _flags = String.fromEnvironment('FLUTTER_ENABLED_FEATURE_FLAGS');
 
@@ -33,10 +36,21 @@ final class TerminalWindowTarget {
 
 /// 应用级窗口与标签协调器。
 class TerminalWindows extends StatefulWidget {
-  const TerminalWindows({super.key, this.initialWorkingDirectory});
+  const TerminalWindows({
+    super.key,
+    this.initialWorkingDirectory,
+    this.restoredWorkspace,
+    this.sessionStore,
+  });
 
   /// 冷启动右键菜单带入的目录，作为首个窗口首个终端的起始目录。
   final String? initialWorkingDirectory;
+
+  /// 上次退出时保存的工作区；按窗口恢复标签。
+  final TerminalWorkspaceSnapshot? restoredWorkspace;
+
+  /// 终端列表存储；未传时使用内存实现（测试）。
+  final TerminalSessionStore? sessionStore;
 
   static NavigatorState? appMenuNavigator() {
     final navigator = _TerminalWindowsState
@@ -53,7 +67,8 @@ class TerminalWindows extends StatefulWidget {
   State<TerminalWindows> createState() => _TerminalWindowsState();
 }
 
-class _TerminalWindowsState extends State<TerminalWindows> {
+class _TerminalWindowsState extends State<TerminalWindows>
+    with WidgetsBindingObserver {
   static _TerminalWindowsState? instance;
   late final TerminalWindowManager manager;
 
@@ -61,9 +76,12 @@ class _TerminalWindowsState extends State<TerminalWindows> {
   void initState() {
     super.initState();
     instance = this;
+    WidgetsBinding.instance.addObserver(this);
     manager = TerminalWindowManager(
       context.read<SettingsProvider>(),
       initialWorkingDirectory: widget.initialWorkingDirectory,
+      restoredWorkspace: widget.restoredWorkspace,
+      sessionStore: widget.sessionStore,
     );
     unawaited(
       bindOsContextMenuHandler(
@@ -74,14 +92,25 @@ class _TerminalWindowsState extends State<TerminalWindows> {
   }
 
   @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    if (manager.exiting) return AppExitResponse.exit;
+    manager._exitApplication();
+    return AppExitResponse.cancel;
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (instance == this) instance = null;
+    manager.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return WindowManager(initialWindows: [manager.initial.entry]);
+    return WindowManager(
+      initialWindows: [for (final window in manager.windows) window.entry],
+    );
   }
 }
 
@@ -128,11 +157,13 @@ class TerminalWindowState {
     this.controller, {
     this.initialTab = false,
     String? initialWorkingDirectory,
+    SavedWindow? restoredWindow,
   }) : tabs = TerminalTabsProvider(
          theme: manager.settings.terminalThemeFor(
            WidgetsBinding.instance.platformDispatcher.platformBrightness,
          ),
          initialWorkingDirectory: initialWorkingDirectory,
+         restoredWindow: restoredWindow,
        ) {
     tabs.onLastTabClosed = () => manager._onLastTabClosed(this);
   }
@@ -149,18 +180,70 @@ class TerminalWindowState {
 
 /// 管理所有平级主窗口，统一处理迁移、关窗与进程退出。
 class TerminalWindowManager extends ChangeNotifier {
-  TerminalWindowManager(this.settings, {String? initialWorkingDirectory}) {
-    initial = _createWindow(initialWorkingDirectory: initialWorkingDirectory);
+  TerminalWindowManager(
+    this.settings, {
+    String? initialWorkingDirectory,
+    TerminalWorkspaceSnapshot? restoredWorkspace,
+    TerminalSessionStore? sessionStore,
+  }) {
+    _persistence = TerminalWorkspacePersistence(
+      settings: settings,
+      store: sessionStore ?? TerminalSessionStore.memory(),
+      snapshot: _captureWorkspace,
+    );
+    final restoredWindows =
+        restoredWorkspace?.windows
+            .where((window) => window.tabs.isNotEmpty)
+            .toList() ??
+        const <SavedWindow>[];
+    if (restoredWindows.isEmpty) {
+      initial = _createWindow(initialWorkingDirectory: initialWorkingDirectory);
+    } else {
+      TerminalWindowState? first;
+      for (var i = 0; i < restoredWindows.length; i++) {
+        final window = _createWindow(
+          restoredWindow: restoredWindows[i],
+          initialWorkingDirectory: i == 0 ? initialWorkingDirectory : null,
+        );
+        first ??= window;
+      }
+      initial = first!;
+    }
   }
 
   final SettingsProvider settings;
   final List<TerminalWindowState> _windows = [];
   late final TerminalWindowState initial;
+  late final TerminalWorkspacePersistence _persistence;
   WindowRegistry? _registry;
   bool _exiting = false;
   int _nextWindowNumber = 0;
 
+  /// 是否已经进入退出流程。
+  bool get exiting => _exiting;
+
   List<TerminalWindowState> get windows => List.unmodifiable(_windows);
+
+  TerminalWorkspaceSnapshot _captureWorkspace() {
+    return TerminalWorkspaceSnapshot(
+      windows: [
+        for (final window in _windows)
+          if (!window.closing)
+            SavedWindow(
+              activeTabId: window.tabs.activeTab?.id,
+              tabs: [
+                for (final tab in window.tabs.tabs)
+                  SavedTab(
+                    id: tab.id,
+                    title: tab.title,
+                    customTitle: tab.customTitle != null,
+                    cwd: tab.cwd,
+                  ),
+              ],
+            ),
+      ],
+    );
+  }
 
   List<TerminalWindowState> otherWindows(TerminalWindowState current) =>
       _windows.where((window) => window != current && !window.closing).toList();
@@ -199,6 +282,7 @@ class TerminalWindowManager extends ChangeNotifier {
   TerminalWindowState _createWindow({
     bool withInitialTab = false,
     String? initialWorkingDirectory,
+    SavedWindow? restoredWindow,
   }) {
     late final TerminalWindowState window;
     final controller = WindowController(
@@ -213,8 +297,10 @@ class TerminalWindowManager extends ChangeNotifier {
       ++_nextWindowNumber,
       this,
       controller,
-      initialTab: _windows.isEmpty || withInitialTab,
+      initialTab:
+          restoredWindow == null && (_windows.isEmpty || withInitialTab),
       initialWorkingDirectory: initialWorkingDirectory,
+      restoredWindow: restoredWindow,
     );
     window.entry = WindowEntry(
       controller: controller,
@@ -230,12 +316,14 @@ class TerminalWindowManager extends ChangeNotifier {
         );
       },
     );
+    window.tabs.onChanged = () => _persistence.scheduleSave();
+    window.tabs.onCwdChanged = () => _persistence.scheduleSave(cwdOnly: true);
     _windows.add(window);
     debugPrint(
       'TerminalWindowing: create window ${window.number} view=${controller.rootView.viewId}',
     );
     if (_windows.length > 1) {
-      _registry!.register(window.entry);
+      _registry?.register(window.entry);
       notifyListeners();
     }
     return window;
@@ -277,6 +365,7 @@ class TerminalWindowManager extends ChangeNotifier {
     window.closing = true;
     _registry?.unregister(window.entry);
     notifyListeners();
+    _persistence.scheduleSave();
     _afterFrame(() {
       window.tabs.dispose();
       _windows.remove(window);
@@ -291,6 +380,7 @@ class TerminalWindowManager extends ChangeNotifier {
       window.tabs.dispose();
       _windows.remove(window);
       notifyListeners();
+      _persistence.scheduleSave();
       if (_windows.isEmpty) _exitApplication();
     }
   }
@@ -298,13 +388,31 @@ class TerminalWindowManager extends ChangeNotifier {
   void _exitApplication() {
     if (_exiting) return;
     _exiting = true;
+    // 先同步采集最终快照并开始落盘，再释放会话；否则会存成空列表。
+    final listFlush = _persistence.flush();
     for (final window in _windows) {
       window.tabs.dispose();
     }
     _windows.clear();
     debugPrint('TerminalWindowing: exit application');
-    unawaited(settings.flushTerminalFontSize());
-    unawaited(ServicesBinding.instance.exitApplication(AppExitType.required));
+    unawaited(_finishExit(listFlush));
+  }
+
+  Future<void> _finishExit(Future<void> listFlush) async {
+    try {
+      await Future.wait<void>([settings.flushTerminalFontSize(), listFlush])
+          .timeout(const Duration(milliseconds: 800));
+    } catch (_) {
+      // 落盘失败不应阻塞退出。
+    }
+    _persistence.dispose();
+    await ServicesBinding.instance.exitApplication(AppExitType.required);
+  }
+
+  @override
+  void dispose() {
+    _persistence.dispose();
+    super.dispose();
   }
 
   void _afterFrame(VoidCallback action) {

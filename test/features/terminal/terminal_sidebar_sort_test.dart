@@ -23,6 +23,9 @@ class _FakeSession implements ITerminalSession {
   void applyTheme(VtTerminalTheme theme) {}
 
   @override
+  ValueChanged<String?>? onPwdChanged;
+
+  @override
   Future<void> dispose() async => focusNode.dispose();
 }
 
@@ -71,7 +74,10 @@ void main() {
     expect(topOf('终端 1') < topOf('终端 2'), isTrue);
 
     final start = tester.getCenter(find.text('终端 1'));
-    final gesture = await tester.startGesture(start, kind: PointerDeviceKind.mouse);
+    final gesture = await tester.startGesture(
+      start,
+      kind: PointerDeviceKind.mouse,
+    );
     await tester.pump();
     await gesture.moveBy(const Offset(0, 20));
     await tester.pump();
@@ -83,7 +89,11 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(provider.tabs.map((tab) => tab.title).toList(), ['终端 2', '终端 3', '终端 1']);
+    expect(provider.tabs.map((tab) => tab.title).toList(), [
+      '终端 2',
+      '终端 3',
+      '终端 1',
+    ]);
     expect(topOf('终端 1') > topOf('终端 3'), isTrue);
   });
 }

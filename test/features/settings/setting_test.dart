@@ -16,11 +16,13 @@ void main() {
     expect(Setting.themeColor.get(), ThemeColor.defaultTheme);
     expect(Setting.terminalThemeMode.get(), ThemeMode.system);
     expect(Setting.terminalFontSize.get(), defaultTerminalFontSize);
+    expect(Setting.persistTerminalTabs.get(), isTrue);
     expect(Setting.quitWhenLastClosed.get(), isTrue);
     expect(Setting.themeMode.isDefault, isTrue);
     expect(Setting.themeColor.isDefault, isTrue);
     expect(Setting.terminalThemeMode.isDefault, isTrue);
     expect(Setting.terminalFontSize.isDefault, isTrue);
+    expect(Setting.persistTerminalTabs.isDefault, isTrue);
     expect(Setting.quitWhenLastClosed.isDefault, isTrue);
   });
 
@@ -57,6 +59,18 @@ void main() {
     await Setting.store.put('themeMode', 'unknown');
 
     expect(Setting.themeMode.get(), ThemeMode.system);
+  });
+
+  test('保存终端列表默认开启，关闭后落盘，恢复默认删除', () async {
+    await Setting.persistTerminalTabs.set(false);
+    expect(Setting.store.get<bool>('persistTerminalTabs'), isFalse);
+    expect(Setting.persistTerminalTabs.get(), isFalse);
+    expect(Setting.persistTerminalTabs.isDefault, isFalse);
+
+    await Setting.persistTerminalTabs.reset();
+    expect(Setting.store.get<bool>('persistTerminalTabs'), isNull);
+    expect(Setting.persistTerminalTabs.get(), isTrue);
+    expect(Setting.persistTerminalTabs.isDefault, isTrue);
   });
 
   test('主题色存名称，未知值回退默认', () async {

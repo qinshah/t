@@ -41,6 +41,9 @@ class SettingsProvider extends ChangeNotifier {
   /// 终端字号。
   int get terminalFontSize => _terminalFontSize;
 
+  /// 是否保存终端列表并在下次启动恢复。
+  bool get persistTerminalTabs => Setting.persistTerminalTabs.get();
+
   /// 关闭最后一个终端后是否退出应用。
   bool get quitWhenLastClosed => Setting.quitWhenLastClosed.get();
 
@@ -59,6 +62,10 @@ class SettingsProvider extends ChangeNotifier {
   /// 终端字号是否仍为默认。
   bool get isTerminalFontSizeDefault =>
       _terminalFontSize == defaultTerminalFontSize;
+
+  /// 保存终端列表是否仍为默认。
+  bool get isPersistTerminalTabsDefault =>
+      Setting.persistTerminalTabs.isDefault;
 
   /// 自动退出是否仍为默认。
   bool get isQuitWhenLastClosedDefault => Setting.quitWhenLastClosed.isDefault;
@@ -102,6 +109,13 @@ class SettingsProvider extends ChangeNotifier {
   void setTerminalThemeMode(ThemeMode mode) {
     if (mode == terminalThemeMode) return;
     unawaited(Setting.terminalThemeMode.set(mode));
+    notifyListeners();
+  }
+
+  /// 修改「保存终端列表」。
+  void setPersistTerminalTabs(bool value) {
+    if (value == persistTerminalTabs) return;
+    unawaited(Setting.persistTerminalTabs.set(value));
     notifyListeners();
   }
 
@@ -167,6 +181,9 @@ class SettingsProvider extends ChangeNotifier {
 
   /// 终端模式恢复默认。
   void resetTerminalThemeMode() => _reset(Setting.terminalThemeMode);
+
+  /// 保存终端列表恢复默认（开启）。
+  void resetPersistTerminalTabs() => _reset(Setting.persistTerminalTabs);
 
   /// 自动退出恢复默认。
   void resetQuitWhenLastClosed() => _reset(Setting.quitWhenLastClosed);

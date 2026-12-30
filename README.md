@@ -5,11 +5,15 @@ Ghostty 的终端引擎）负责解析与渲染，**flutter_pty_new** 负责本�
 
 ## 当前功能
 
-- 多终端标签：侧边栏（宽屏）或侧边抽屉（窄屏）管理，可新建、切换、关闭，
+- 多终端标签：侧边栏（宽屏）或侧边抽屉（窄屏）管理，可新建、切换、关闭、
+  拖动排序与重命名（右键/长按菜单「重命名」，失焦或 Enter 保存，Esc 取消），
   标签数量不限。
 - 每个标签是一个独立的真实 PTY 会话；所有会话常驻 widget 树（`IndexedStack`
   保活），切换标签不会中断运行中的命令，也不会丢滚动缓冲。
 - 关闭标签时终止对应 Shell；全部标签关闭后显示空状态，可重新新建。
+- 终端列表持久化（默认开启，设置里可关闭）：按窗口保存标签顺序、名称与
+  当前工作目录到 `terminals.json`，下次启动恢复；zsh / bash / fish 通过
+  应用生成的启动钩子上报 OSC 7 目录，不改用户 dotfiles。
 - 终端能力来自 libghostty-vt：ANSI / 真彩色、全屏程序（`vim`、`top`）、
   鼠标上报、IME、选择与复制粘贴、Kitty 图形协议（PNG 已接入）。
 - 终端尺寸随窗口/侧边栏变化自动同步给 PTY。
@@ -154,20 +158,26 @@ lib/
     │   ├── services/update_service.dart
     │   └── widgets/update_prompt.dart
     └── terminal/
-        ├── models/terminal_tab.dart      # 标签（id / title / session）
+        ├── models/
+        │   ├── terminal_tab.dart         # 标签（id / 标题 / 会话 / cwd）
+        │   └── terminal_workspace_snapshot.dart  # 终端列表落盘快照
         ├── providers/
-        │   └── terminal_tabs_provider.dart  # 标签列表、激活项、会话生命周期
+        │   └── terminal_tabs_provider.dart  # 标签列表、激活项、重命名、会话生命周期
         ├── services/
         │   ├── terminal_session.dart     # ITerminalSession 接口
         │   ├── terminal_backend.dart     # 终端字节流后端接口（PTY / root 通道）
         │   ├── local_pty_session.dart    # 后端 ↔ VtTerminalController 接线
         │   ├── ohos_root_shell.dart      # 鸿蒙回环 telnetd root 通道
-        │   └── terminal_shell.dart       # 按平台推导 Shell 参数
+        │   ├── terminal_shell.dart       # 按平台推导 Shell 参数
+        │   ├── osc7_pwd.dart             # OSC 7 当前目录解析
+        │   ├── shell_integration.dart    # zsh/bash/fish 启动钩子生成
+        │   ├── terminal_session_store.dart       # terminals.json 存储
+        │   └── terminal_workspace_persistence.dart  # 防抖保存与开关响应
         ├── screens/
-        │   └── terminal_screen.dart      # 断点式侧边栏 / 抽屉布局
+        │   └── terminal_screen.dart      # 断点式侧边栏 / 抽屉布局 + 标签恢复
         └── widgets/
             ├── terminal_panel.dart       # VtTerminalView 封装 + 光标配置
-            └── terminal_sidebar.dart     # 标签列表与新建/关闭
+            └── terminal_sidebar.dart     # 标签列表、行内重命名与新建/关闭
 third/ghostty_dart/                   # git 子模块（终端引擎与 widget）
 third/os_context_menu/                # git 子模块（系统右键菜单插件）
 ```

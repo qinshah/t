@@ -87,6 +87,19 @@ void main() {
       expect(settings.isThemeColorDefault, isTrue);
     });
 
+    test('保存终端列表默认开启，可修改与恢复', () {
+      expect(settings.persistTerminalTabs, isTrue);
+      expect(settings.isPersistTerminalTabsDefault, isTrue);
+
+      settings.setPersistTerminalTabs(false);
+      expect(settings.persistTerminalTabs, isFalse);
+      expect(settings.isPersistTerminalTabsDefault, isFalse);
+
+      settings.resetPersistTerminalTabs();
+      expect(settings.persistTerminalTabs, isTrue);
+      expect(settings.isPersistTerminalTabsDefault, isTrue);
+    });
+
     test('自动退出默认开启，可修改与恢复', () {
       expect(settings.quitWhenLastClosed, isTrue);
 

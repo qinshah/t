@@ -15,6 +15,9 @@ abstract interface class ITerminalSession {
   /// 应用新的终端配色；已存在的屏幕颜色立即更新，不重建会话。
   void applyTheme(VtTerminalTheme theme);
 
+  /// 当前工作目录变化回调；`null` 表示被清空或完整重置。
+  set onPwdChanged(ValueChanged<String?>? callback);
+
   /// 停止订阅、终止进程并释放全部资源；重复调用必须安全。
   Future<void> dispose();
 }

@@ -4,9 +4,12 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_pty_new/flutter_pty_new.dart';
+import 'package:ghostty_dart/ghostty_dart.dart' show VtTerminalEffects;
 import 'package:ghostty_dart_flutter/ghostty_dart_flutter.dart';
 
 import 'ohos_root_shell.dart';
+import 'osc7_pwd.dart';
+import 'shell_integration.dart';
 import 'terminal_backend.dart';
 import 'terminal_session.dart';
 import 'terminal_shell.dart';
@@ -39,7 +42,7 @@ class LocalPtySession implements ITerminalSession {
     String? workingDirectory,
     Future<TerminalBackend?> Function()? connectRoot,
   }) async {
-    final spec =
+    final baseSpec =
         (shell ??
                 resolveShellSpec(
                   operatingSystem: Platform.operatingSystem,
@@ -49,6 +52,9 @@ class LocalPtySession implements ITerminalSession {
     // root 通道必须在返回会话前确定，否则标签已经建好却要等首帧才知道
     // 用的是哪个身份。探测失败一律回退当前用户，不影响启动。
     final root = await _tryConnectRoot(connectRoot);
+    final spec = root == null && shell == null
+        ? await ShellIntegration.apply(baseSpec)
+        : baseSpec;
 
     final session = LocalPtySession._(shell: spec);
     // 回调在视图开始写数据之后才会触发，此时控制器已经就绪。
@@ -58,6 +64,7 @@ class LocalPtySession implements ITerminalSession {
       onResize: (cols, rows, pixelWidth, pixelHeight) =>
           session._resize(cols, rows),
     );
+    session._installPwdTracking();
     if (root != null) session._attach(root);
     return session;
   }
@@ -83,6 +90,33 @@ class LocalPtySession implements ITerminalSession {
 
   @override
   final FocusNode focusNode = FocusNode(debugLabel: 'terminal-pty');
+
+  /// 当前工作目录变化回调；`null` 表示清空或完整重置。
+  ValueChanged<String?>? _onPwdChanged;
+
+  @override
+  set onPwdChanged(ValueChanged<String?>? callback) => _onPwdChanged = callback;
+
+  /// 监听 Shell/program 通过 OSC 7 / OSC 9;9 / OSC 1337 上报的目录。
+  ///
+  /// 回调在终端处理字节的过程中触发，延迟到微任务再交给上层，避免在
+  /// libghostty 调用栈里触发界面或持久化逻辑。
+  void _installPwdTracking() {
+    final terminal = _controller.terminal;
+    terminal.onPwdChanged = (raw) {
+      final parsed = raw.isEmpty ? null : parseReportedPwd(raw);
+      scheduleMicrotask(() {
+        if (_disposed) return;
+        _onPwdChanged?.call(parsed);
+      });
+    };
+    terminal.onReset = () {
+      scheduleMicrotask(() {
+        if (_disposed) return;
+        _onPwdChanged?.call(null);
+      });
+    };
+  }
 
   @override
   void applyTheme(VtTerminalTheme theme) {
@@ -242,6 +276,10 @@ class LocalPtySession implements ITerminalSession {
     _backend = null;
     backend?.kill();
 
+    _controller.terminal
+      ..onPwdChanged = null
+      ..onReset = null;
+    _onPwdChanged = null;
     controller.dispose();
     focusNode.dispose();
   }

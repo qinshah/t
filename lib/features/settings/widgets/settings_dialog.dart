@@ -193,6 +193,21 @@ class _SettingsBody extends StatelessWidget {
                       ),
                     ),
                     _PreferenceTile(
+                      icon: VeltrixIcons.save,
+                      title: '保存终端列表',
+                      subtitle: '保存各窗口的终端名称、顺序与工作目录，下次启动自动恢复。',
+                      modified: !settings.isPersistTerminalTabsDefault,
+                      onReset: settings.resetPersistTerminalTabs,
+                      onPressed: () => settings.setPersistTerminalTabs(
+                        !settings.persistTerminalTabs,
+                      ),
+                      control: Switch(
+                        value: settings.persistTerminalTabs,
+                        onChanged: settings.setPersistTerminalTabs,
+                        semanticLabel: '保存终端列表',
+                      ),
+                    ),
+                    _PreferenceTile(
                       icon: VeltrixIcons.logOut,
                       title: '自动退出',
                       subtitle: '关闭最后一个终端后自动退出应用。',
@@ -410,7 +425,10 @@ Widget _themeModeControl(ThemeMode value, ValueChanged<ThemeMode> onChanged) {
 }
 
 /// 主题色二选一控件。
-Widget _themeColorControl(ThemeColor value, ValueChanged<ThemeColor> onChanged) {
+Widget _themeColorControl(
+  ThemeColor value,
+  ValueChanged<ThemeColor> onChanged,
+) {
   return ToggleButtons<ThemeColor>(
     items: [
       for (final color in ThemeColor.values)
