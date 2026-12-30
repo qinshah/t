@@ -1,5 +1,5 @@
-# Inno Setup 安装包脚本：由 CI 在 Windows 上执行
-# ISCC.exe windows\packaging\inno\t.iss /DAppVersion=0.2.5
+; Inno Setup 安装包脚本：由 CI 在 Windows 上执行
+; ISCC.exe windows\packaging\inno\t.iss /DAppVersion=0.2.5
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif

@@ -17,6 +17,16 @@ on:
         description: "Release tag（留空 = 最新 git tag）"
         required: false
         default: ""
+      only:
+        description: "只构建指定平台（all = 全部）"
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - android
+          - windows
+          - macos
 
 permissions:
   contents: write # gh release create 需要写权限
@@ -89,6 +99,7 @@ jobs:
   android:
     name: Build Android APK
     needs: prepare
+    if: ${{ github.event_name == 'push' || inputs.only == 'all' || inputs.only == 'android' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -117,7 +128,14 @@ jobs:
       - name: Show Flutter and Dart versions
         run: flutter --version
 
-      - run: flutter pub get
+      - name: flutter pub get (with retry)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if flutter pub get; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 10
+          done
 
       # 只构建两个 64 位 ABI。不要再用 Gradle 的 ndk.abiFilters：
       # 它与 --split-per-abi 的 splits 配置互斥，会直接构建失败。
@@ -133,6 +151,7 @@ jobs:
   windows:
     name: Build Windows exe and zip
     needs: prepare
+    if: ${{ github.event_name == 'push' || inputs.only == 'all' || inputs.only == 'windows' }}
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -154,7 +173,14 @@ jobs:
         run: |
           # 桌面端多窗口依赖 fork 的 windowing；--depth 1 会丢 tag，
           # 版本解析成 0.0.0-unknown，pub 校验 flutter 约束会失败。
-          git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
+          for attempt in 1 2 3; do
+            if git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"; then
+              break
+            fi
+            rm -rf "$RUNNER_TEMP/flutter"
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 10
+          done
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
       - name: Configure Flutter (windowing on, ohos off)
@@ -168,23 +194,31 @@ jobs:
       - name: Show Flutter and Dart versions
         run: flutter --version
 
-      - run: flutter pub get
+      - name: flutter pub get (with retry)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if flutter pub get; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 10
+          done
 
       - run: flutter build windows --release
 
       # Inno Setup 打安装包 exe（未签名）；runner 镜像可能已预装，没有则安装。
+      # 用 pwsh 而不是 bash：Git Bash 会把 /DAppVersion=... 误转换成路径参数。
       - name: Build Windows installer
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          if [ ! -f "$ISCC" ]; then
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
             choco install innosetup --no-progress -y
-          fi
-          mkdir -p build/windows/installer
-          "$ISCC" "windows/packaging/inno/t.iss" \
-            "/DAppVersion=${{ needs.prepare.outputs.version }}"
-          ls -l "build/windows/installer/t-v${{ needs.prepare.outputs.version }}-windows.exe"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          New-Item -ItemType Directory -Force -Path build/windows/installer | Out-Null
+          & $iscc 'windows\packaging\inno\t.iss' "/DAppVersion=${{ needs.prepare.outputs.version }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item "build/windows/installer/t-v${{ needs.prepare.outputs.version }}-windows.exe"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -202,6 +236,7 @@ jobs:
   macos:
     name: Build macOS dmg
     needs: prepare
+    if: ${{ github.event_name == 'push' || inputs.only == 'all' || inputs.only == 'macos' }}
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
@@ -215,7 +250,14 @@ jobs:
         run: |
           # 桌面端多窗口依赖 fork 的 windowing；--depth 1 会丢 tag，
           # 版本解析成 0.0.0-unknown，pub 校验 flutter 约束会失败。
-          git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"
+          for attempt in 1 2 3; do
+            if git clone --branch "$FLUTTER_REF" --single-branch "$FLUTTER_REPO" "$RUNNER_TEMP/flutter"; then
+              break
+            fi
+            rm -rf "$RUNNER_TEMP/flutter"
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 10
+          done
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
       - name: Configure Flutter (windowing on, ohos off)
@@ -229,7 +271,14 @@ jobs:
       - name: Show Flutter and Dart versions
         run: flutter --version
 
-      - run: flutter pub get
+      - name: flutter pub get (with retry)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if flutter pub get; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 10
+          done
 
       - run: flutter build macos --release
 
@@ -256,6 +305,7 @@ jobs:
   release:
     name: Draft release
     needs: [prepare, android, windows, macos]
+    if: ${{ always() && (github.event_name == 'push' || inputs.only == 'all') && needs.prepare.result == 'success' && needs.android.result == 'success' && needs.windows.result == 'success' && needs.macos.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
